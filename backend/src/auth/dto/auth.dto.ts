@@ -1,4 +1,4 @@
-import { IsDateString, IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 import { ContextMode } from '../../common/types';
 
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -12,6 +12,12 @@ export class RegisterDto {
   @IsDateString({ strict: true }, { message: 'Data de nascimento inválida (use AAAA-MM-DD)' }) birthDate: string;
   /** opcional: já entra numa empresa com o código (ex.: ORBITA-2026) */
   @IsOptional() @IsString() companyCode?: string;
+  /** versão dos Termos de Uso aceita no cadastro (o app manda a vigente); fica registrada na auditoria */
+  @IsOptional() @IsString() acceptedTermsVersion?: string;
+  /** versão da Política de Privacidade aceita no cadastro */
+  @IsOptional() @IsString() acceptedPrivacyVersion?: string;
+  /** menor de 12 anos: um dos pais ou responsável autoriza o cadastro (LGPD art. 14, ECA Digital) */
+  @IsOptional() @IsBoolean() guardianConsent?: boolean;
 }
 
 export class LoginDto {

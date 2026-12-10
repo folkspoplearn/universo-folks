@@ -6,6 +6,7 @@ import { DAILY_GOALS, PROFILE_LABEL, contextTitle, errorMessage, isStudyContext,
 import { useSession } from '@/lib/session';
 import { Astronaut } from '@/components/space/astronaut';
 import { Chip, Field, LinkRow, PasswordField, SwitchRow } from '@/components/fields';
+import { openLegal } from '@/lib/legal';
 import { Button, Card, Screen, Text } from '@/components/ui';
 
 const PASSWORD_OK = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -94,6 +95,13 @@ export default function Ajustes() {
         <ChangePassword />
         {!inCompany && <LinkRow label="Assinatura" sub={me.data?.entitlements?.plan?.name ?? (me.data?.premium ? 'Folks Premium ativo' : 'Plano grátis')} onPress={() => router.navigate('/premium')} />}
         <LinkRow label="Sair da conta" onPress={logout} />
+      </Section>
+
+      <Section title="Privacidade e termos">
+        <LinkRow label="Ajuda e suporte" onPress={() => openLegal('support')} />
+        <LinkRow label="Termos de Uso" onPress={() => openLegal('terms')} />
+        <LinkRow label="Política de Privacidade" sub="Quais dados usamos e os seus direitos (LGPD)." onPress={() => openLegal('privacy')} />
+        <DeleteAccount onDeleted={logout} />
       </Section>
 
       {err && <Text tone="red" weight="bold" style={{ marginTop: 10 }} accessibilityRole="alert">{err}</Text>}
@@ -185,6 +193,34 @@ function ChangePassword() {
           <PasswordField label="Repita a nova senha" value={again} onChangeText={setAgain} autoComplete="new-password" textContentType="newPassword" />
           {msg && <Text tone={msg.ok ? 'green' : 'red'} weight="bold" accessibilityRole="alert">{msg.text}</Text>}
           <Button title="Salvar nova senha" onPress={submit} loading={save.isPending} disabled={!cur || !next || !again} />
+        </View>
+      )}
+    </>
+  );
+}
+
+/** Excluir a conta dentro do app (exigência da App Store e do Google Play). Confirma com a senha. */
+function DeleteAccount({ onDeleted }: { onDeleted: () => void | Promise<void> }) {
+  const { api } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [sure, setSure] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const del = useMutation({
+    mutationFn: () => api.http.post('/me/delete-account', { password }),
+    onSuccess: () => { void onDeleted(); },
+    onError: (e) => setErr(errorMessage(e)),
+  });
+  return (
+    <>
+      <LinkRow label="Excluir minha conta" sub="Apaga seus dados pessoais. Não dá para desfazer." danger onPress={() => { setOpen((v) => !v); setErr(null); }} />
+      {open && (
+        <View style={{ padding: 16, gap: 12 }}>
+          <Text tone="muted" size={14}>Seus dados pessoais são apagados ou anonimizados, você sai da empresa ou escola, e todas as sessões são encerradas. Se você assina pela App Store ou pelo Google Play, cancele também a assinatura na loja.</Text>
+          <PasswordField label="Confirme com a sua senha" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
+          <SwitchRow label="Entendi que é definitivo" value={sure} onChange={setSure} />
+          {err && <Text tone="red" weight="bold" accessibilityRole="alert">{err}</Text>}
+          <Button title="Excluir minha conta" onPress={() => del.mutate()} loading={del.isPending} disabled={!password || !sure} />
         </View>
       )}
     </>

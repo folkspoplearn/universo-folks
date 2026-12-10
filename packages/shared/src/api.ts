@@ -43,7 +43,7 @@ export function authApi(baseUrl: string, f: Fetch = fetch) {
   const u = (p: string) => `${baseUrl.replace(/\/$/, '')}${p}`;
   return {
     login: (email: string, password: string) => send<TokenPair>(f, u('/auth/login'), 'POST', { email, password }, null),
-    register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string }) => send<TokenPair>(f, u('/auth/register'), 'POST', b, null),
+    register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }) => send<TokenPair>(f, u('/auth/register'), 'POST', b, null),
     refresh: (refreshToken: string) => send<TokenPair>(f, u('/auth/refresh'), 'POST', { refreshToken }, null),
     logout: (refreshToken: string) => send<{ ok: true }>(f, u('/auth/logout'), 'POST', { refreshToken }, null),
     switchContext: (accessToken: string, mode: ContextMode, tenantId?: string) => send<TokenPair>(f, u('/auth/switch-context'), 'POST', { mode, ...(tenantId ? { tenantId } : {}) }, accessToken),

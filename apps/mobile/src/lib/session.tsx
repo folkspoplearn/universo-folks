@@ -16,7 +16,7 @@ interface SessionValue {
   api: ApiClient;
   login: (email: string, password: string) => Promise<void>;
   /** cadastro gratuito (B2C): já entra logado no plano Básico */
-  register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string }) => Promise<void>;
+  register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }) => Promise<void>;
   /** entra numa empresa pelo código e passa a estudar nela */
   joinCompany: (code: string) => Promise<void>;
   logout: () => Promise<void>;

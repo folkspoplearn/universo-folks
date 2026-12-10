@@ -1,4 +1,5 @@
 export * from './session';
+export * from './legal';
 export * from './errors';
 export * from './types';
 export * from './api';

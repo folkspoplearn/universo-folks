@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { errorMessage } from '@folks/shared';
 import { AREA_HOME, useSession } from '@/lib/session';
 import { Button, Card } from '@/components/ui';
+import { LegalFooter } from '@/components/legal/legal-doc';
 import { PlanetOrb } from '@/components/planet';
 
 export function LoginForm() {
@@ -62,6 +63,7 @@ export function LoginForm() {
         </form>
       </Card>
       <p className="mt-4 text-center text-xs text-dim">Master, administradores de empresa, colaboradores e alunos entram por aqui.</p>
+      <LegalFooter />
     </div>
   );
 }

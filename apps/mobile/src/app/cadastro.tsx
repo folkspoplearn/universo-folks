@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { colors, errorMessage } from '@folks/shared';
+import { PRIVACY_VERSION, TERMS_VERSION, colors, errorMessage } from '@folks/shared';
+import { openLegal } from '@/lib/legal';
 import { useSession } from '@/lib/session';
 import { Astronaut } from '@/components/space/astronaut';
 import { Field, PasswordField, brDateToIso, maskBrDate } from '@/components/fields';
@@ -22,8 +23,13 @@ export default function Cadastro() {
   const [password, setPassword] = useState('');
   const [withCode, setWithCode] = useState(false);
   const [code, setCode] = useState('');
+  const [terms, setTerms] = useState(false);
+  const [guardian, setGuardian] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const iso = brDateToIso(birth);
+  const child = !!iso && ageFrom(iso) < 12;
 
   function problem(): string | null {
     if (name.trim().length < 2) return 'Diga como quer ser chamado (pelo menos 2 letras).';
@@ -31,6 +37,8 @@ export default function Cadastro() {
     if (!brDateToIso(birth)) return 'Data de nascimento inválida. Use DD/MM/AAAA.';
     if (!PASSWORD_OK.test(password)) return 'A senha precisa ter pelo menos 8 caracteres, com letras e números.';
     if (withCode && code.trim().length < 4) return 'Digite o código da empresa ou desmarque a opção.';
+    if (child && !guardian) return 'Para menores de 12 anos, um dos pais ou responsável precisa autorizar o cadastro.';
+    if (!terms) return 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.';
     return null;
   }
 
@@ -40,7 +48,12 @@ export default function Cadastro() {
     setBusy(true);
     setError(null);
     try {
-      await register({ name, email, password, birthDate: brDateToIso(birth)!, ...(withCode && code.trim() ? { companyCode: code.trim().toUpperCase() } : {}) });
+      await register({
+        name, email, password, birthDate: brDateToIso(birth)!,
+        ...(withCode && code.trim() ? { companyCode: code.trim().toUpperCase() } : {}),
+        acceptedTermsVersion: TERMS_VERSION, acceptedPrivacyVersion: PRIVACY_VERSION,
+        ...(child ? { guardianConsent: guardian } : {}),
+      });
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -65,16 +78,20 @@ export default function Cadastro() {
           <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" placeholder="voce@email.com" />
           <Field label="Data de nascimento" value={birth} onChangeText={(v) => setBirth(maskBrDate(v))} keyboardType="number-pad" placeholder="DD/MM/AAAA" maxLength={10} autoComplete="birthdate-full" hint="Usamos para adequar o app à sua idade." />
           <PasswordField label="Senha" value={password} onChangeText={setPassword} autoComplete="new-password" textContentType="newPassword" hint="Pelo menos 8 caracteres, com letras e números." />
-          <Pressable onPress={() => setWithCode((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: withCode }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
-            <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: withCode ? colors.amber : colors.dim, backgroundColor: withCode ? colors.amber : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              {withCode && <Text weight="black" size={13} style={{ color: colors.onAmber }}>✓</Text>}
-            </View>
-            <Text weight="bold">Tenho um código da minha empresa</Text>
-          </Pressable>
+          <Check checked={withCode} onToggle={() => setWithCode((v) => !v)}><Text weight="bold">Tenho um código da minha empresa</Text></Check>
           {withCode && <Field label="Código da empresa" value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} placeholder="EX.: ORBITA-2026" />}
+          {child && (
+            <Check checked={guardian} onToggle={() => setGuardian((v) => !v)}>
+              <Text weight="bold" style={{ flex: 1 }}>Sou pai, mãe ou responsável e autorizo o cadastro desta criança.</Text>
+            </Check>
+          )}
+          <Check checked={terms} onToggle={() => setTerms((v) => !v)}>
+            <Text style={{ flex: 1 }}>
+              Li e aceito os <Text weight="black" tone="amber" onPress={() => openLegal('terms')} accessibilityRole="link">Termos de Uso</Text> e a <Text weight="black" tone="amber" onPress={() => openLegal('privacy')} accessibilityRole="link">Política de Privacidade</Text>.
+            </Text>
+          </Check>
           {error && <Text tone="red" weight="bold" accessibilityRole="alert">{error}</Text>}
           <Button title="Criar conta grátis" onPress={submit} loading={busy} />
-          <Text tone="dim" size={12} style={{ textAlign: 'center' }}>Ao criar a conta você concorda com os Termos de uso e a Política de privacidade da Folks.</Text>
         </Card>
         <View style={{ alignItems: 'center', marginTop: 18 }}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/entrar'))} accessibilityRole="button" hitSlop={8}>
@@ -84,4 +101,23 @@ export default function Cadastro() {
       </KeyboardAvoidingView>
     </Screen>
   );
+}
+
+/** Caixa de seleção do cadastro. */
+function Check({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <Pressable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: checked ? colors.amber : colors.dim, backgroundColor: checked ? colors.amber : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {checked && <Text weight="black" size={13} style={{ color: colors.onAmber }}>✓</Text>}
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Idade completa hoje para AAAA-MM-DD (mesma regra da API). */
+function ageFrom(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date();
+  return t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0);
 }

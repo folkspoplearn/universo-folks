@@ -114,3 +114,12 @@ const src_1 = require("../src");
     strict_1.default.deepEqual(parseVisual({ kind: 'SVG', svg: '<svg/>' }), { kind: 'svg', svg: '<svg/>' });
     strict_1.default.equal(parseVisual(null), null);
 });
+(0, node_test_1.test)('termos e privacidade: versão, seções e campos da empresa a preencher', async () => {
+    const { termsOfUse, privacyPolicy, legalPending, TERMS_VERSION } = await Promise.resolve().then(() => __importStar(require('../src')));
+    const t = termsOfUse();
+    const p = privacyPolicy();
+    strict_1.default.equal(t.version, TERMS_VERSION);
+    strict_1.default.ok(t.sections.length >= 10 && p.sections.length >= 9);
+    strict_1.default.ok(p.sections.some((s) => /Crianças/.test(s.title)), 'a política trata de crianças e adolescentes');
+    strict_1.default.ok(Array.isArray(legalPending()));
+});

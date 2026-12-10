@@ -38,6 +38,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.fmt = exports.planetColor = exports.badgeLabel = exports.badgeColor = exports.space = exports.radius = exports.font = exports.colors = exports.tokens = void 0;
 __exportStar(require("./session"), exports);
+__exportStar(require("./legal"), exports);
 __exportStar(require("./errors"), exports);
 __exportStar(require("./types"), exports);
 __exportStar(require("./api"), exports);

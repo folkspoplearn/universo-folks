@@ -20,7 +20,7 @@ export class AuthController {
   /** Cadastro self-service (B2C). Com companyCode já entra como colaborador. */
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('register')
   register(@Body() dto: RegisterDto, @Req() req: Request) {
-    return this.auth.register(dto.name, dto.email, dto.password, dto.birthDate, dto.companyCode, client(req));
+    return this.auth.register(dto.name, dto.email, dto.password, dto.birthDate, dto.companyCode, client(req), { termsVersion: dto.acceptedTermsVersion, privacyVersion: dto.acceptedPrivacyVersion, guardianConsent: dto.guardianConsent });
   }
 
   /** Envia o link de nova senha (sempre responde ok). */

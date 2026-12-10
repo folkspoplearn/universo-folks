@@ -84,4 +84,5 @@
 - Cadastro B2C exige **data de nascimento** (define se a pessoa é menor de idade). A data só pode ser informada uma vez.
 - "Esqueci minha senha": link de 1 hora.
 - **Apagar conta (LGPD):** anonimiza os dados, encerra sessões e vínculos. O único ADMIN de uma empresa precisa nomear outro antes.
+- **Cadastro de criança (menor de 12):** exige a autorização de um dos pais ou responsável (`guardianConsent`). O aceite dos Termos e da Política fica registrado com a versão (ver `termos-e-privacidade`).
 - Rate limit em login, cadastro e senha (10/min; "esqueci" 5/min).

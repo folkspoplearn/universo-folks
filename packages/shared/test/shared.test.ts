@@ -81,3 +81,13 @@ test('visual em HTML vira dados (lacuna, diálogo e texto), sem HTML na tela', a
   assert.deepEqual(parseVisual({ kind: 'SVG', svg: '<svg/>' }), { kind: 'svg', svg: '<svg/>' });
   assert.equal(parseVisual(null), null);
 });
+
+test('termos e privacidade: versão, seções e campos da empresa a preencher', async () => {
+  const { termsOfUse, privacyPolicy, legalPending, TERMS_VERSION } = await import('../src');
+  const t = termsOfUse();
+  const p = privacyPolicy();
+  assert.equal(t.version, TERMS_VERSION);
+  assert.ok(t.sections.length >= 10 && p.sections.length >= 9);
+  assert.ok(p.sections.some((s) => /Crianças/.test(s.title)), 'a política trata de crianças e adolescentes');
+  assert.ok(Array.isArray(legalPending()));
+});

@@ -15,6 +15,7 @@ import { AuthUser, ContextMode, JwtAccessPayload } from '../common/types';
 import { randomToken, sha256 } from '../common/utils';
 import { EmailService, templates } from '../email/email.service';
 import { assertNoOtherCompany } from '../access/membership-rules';
+import { AuditService } from '../audit/audit.service';
 import { SeatsService } from '../access/seats.service';
 
 interface Ctx {
@@ -35,6 +36,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly email: EmailService,
     private readonly seats: SeatsService,
+    private readonly audit: AuditService,
   ) {}
 
   static hashPassword(pw: string) {
@@ -42,8 +44,16 @@ export class AuthService {
   }
 
   // ---------------------------------------------------------------- cadastro
-  async register(name: string, email: string, password: string, birthDate: string, companyCode?: string, client?: ClientInfo) {
+  async register(
+    name: string, email: string, password: string, birthDate: string, companyCode?: string, client?: ClientInfo,
+    consent: { termsVersion?: string; privacyVersion?: string; guardianConsent?: boolean } = {},
+  ) {
     email = email.trim().toLowerCase();
+    // criança (menor de 12): o cadastro exige a autorização de um dos pais ou responsável (LGPD art. 14; Política de Privacidade)
+    const child = ageOn(birthDate) < 12;
+    if (child && !consent.guardianConsent) {
+      throw new BadRequestException({ error: 'guardian_consent_required', message: 'Para menores de 12 anos, um dos pais ou responsável precisa autorizar o cadastro.' });
+    }
     const exists = await this.prisma.user.findUnique({ where: { email } });
     if (exists?.deletedAt) throw new ConflictException('E-mail indisponível');
     if (exists && !exists.passwordHash) throw new ConflictException('Você tem um convite pendente. Use o link enviado por e-mail ou "Esqueci minha senha".');
@@ -60,6 +70,13 @@ export class AuthService {
         gamification: { create: {} },
       },
     });
+
+    // aceite registrado com a versão (prova do consentimento; Termos de Uso e Política de Privacidade)
+    if (consent.termsVersion || consent.privacyVersion || child) {
+      await this.audit.log({ id: user.id, email, name, platformRole: 'USER', mode: 'B2C' }, 'user.terms_accept', 'user', user.id, {
+        termsVersion: consent.termsVersion ?? null, privacyVersion: consent.privacyVersion ?? null, guardianConsent: child ? true : undefined, ip: client?.ip, userAgent: client?.userAgent,
+      });
+    }
 
     if (companyCode) {
       const { tenantId } = await this.joinTenantByCode(user.id, companyCode);
@@ -295,4 +312,12 @@ export class AuthService {
       user: { id: user.id, name: user.name, displayName: user.displayName, email: user.email, platformRole: user.platformRole },
     };
   }
+}
+
+/** Idade completa hoje (fuso de São Paulo) para uma data AAAA-MM-DD. */
+export function ageOn(birthDate: string, now = new Date()): number {
+  const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const [y, m, d] = birthDate.slice(0, 10).split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
 }
