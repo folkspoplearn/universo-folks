@@ -31,3 +31,14 @@ const narration_1 = require("../src/narration");
     strict_1.default.equal((0, narration_1.narrationFor)(null, true), null);
     strict_1.default.equal((0, narration_1.narrationFor)('button', true), 'button');
 });
+(0, node_test_1.test)('voz do aparelho: pt-BR primeiro, outro português depois, nunca outro idioma', () => {
+    const v = (identifier, language) => ({ identifier, language });
+    const en = v('en-us-x-sfg-local', 'en-US'), pt = v('pt-pt-x-jmn-local', 'pt-PT');
+    const net = v('pt-br-x-afs-network', 'pt-BR'), br = v('pt-br-x-afs-local', 'pt-BR');
+    strict_1.default.equal((0, narration_1.pickVoice)([en, pt, net, br], 'pt-BR'), br);
+    strict_1.default.equal((0, narration_1.pickVoice)([en, pt, net], 'pt-BR'), net);
+    strict_1.default.equal((0, narration_1.pickVoice)([en, pt], 'pt-BR'), pt);
+    strict_1.default.equal((0, narration_1.pickVoice)([en], 'pt-BR'), null);
+    strict_1.default.equal((0, narration_1.pickVoice)([br, en], 'en-US'), en);
+    strict_1.default.equal((0, narration_1.pickVoice)([en, v('x', 'pt_BR')], 'pt-BR')?.identifier, 'x');
+});

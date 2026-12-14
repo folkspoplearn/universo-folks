@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
-import { encodeWav, renderSequence, sequenceDurationMs, sequenceKey, type SoundSequence, type SoundSpec } from '@folks/shared';
+import { encodeWav, pickVoice, renderSequence, sequenceDurationMs, sequenceKey, type SoundSequence, type SoundSpec } from '@folks/shared';
 import { wavUri } from './sound-file';
 
 /**
@@ -27,15 +28,33 @@ export function stopSound() {
   void Speech.stop();
 }
 
+/**
+ * Android: o expo-speech não aceita idioma com região ("pt-BR") e cai no idioma do celular, então a voz
+ * vai escolhida pelo nome. iOS e navegador respeitam o idioma. null = o aparelho não tem voz do idioma.
+ */
+async function voiceFor(lang: string): Promise<string | undefined | null> {
+  if (Platform.OS !== 'android') return undefined;
+  const voices = await Speech.getAvailableVoicesAsync().catch(() => []);
+  if (!voices.length) return undefined;
+  return pickVoice(voices, lang)?.identifier ?? null;
+}
+
 /** Toca e resolve quando o som termina (ou quando outro som começa). */
 export async function playSound(spec: SoundSpec): Promise<void> {
   stopSound();
   modeReady ??= audioMode(false);
   await modeReady;
   if (spec.kind === 'TTS') {
+    // reserva a vez antes de buscar a voz: se outro som começar ou pararem nesse meio-tempo, esta fala não sai
+    let cancelled = false;
+    const turn = { done: () => { cancelled = true; } };
+    current = turn;
+    const voice = await voiceFor(spec.lang);
+    if (cancelled) return;
+    if (voice === null) { current = null; return; } // sem voz do idioma: melhor calar do que ler com sotaque errado
     return new Promise((resolve) => {
       current = { done: resolve };
-      Speech.speak(spec.text, { language: spec.lang, rate: 0.95, onDone: () => resolve(), onStopped: () => resolve(), onError: () => resolve() });
+      Speech.speak(spec.text, { language: spec.lang, voice, rate: 0.95, onDone: () => resolve(), onStopped: () => resolve(), onError: () => resolve() });
     });
   }
   const uri = spec.kind === 'URL' ? spec.url : await wavUri(sequenceKey(spec.sequence), () => encodeWav(renderSequence(spec.sequence, RATE), RATE));

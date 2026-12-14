@@ -34,6 +34,7 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
   - painel e MCP aceitam `narration` no curso e `say` na tela.
 - **App:**
   - Voz do aparelho em pt-BR pelo `expo-speech` (Android TextToSpeech, iOS AVSpeechSynthesizer), nunca o `speechSynthesis` de WebView.
+  - No Android, o app escolhe a voz pelo nome (`pickVoice`): pt-BR, depois outro português. O `expo-speech` não aceita idioma com região e cairia no idioma do celular. Sem voz em português, não fala.
   - Modo de áudio "toca no silencioso".
   - Uma fala por vez: avançar, tocar outro som ou sair da tela para a fala anterior.
   - Botão 🔊 Ouvir/Parar na tela e na pergunta.

@@ -44,3 +44,18 @@ export function narrationFor(courseNarration: Narration | null | undefined, pref
   if (!courseNarration || prefOn === false) return null;
   return courseNarration;
 }
+
+export interface DeviceVoice { identifier: string; language: string }
+
+const normLang = (l: string) => l.replace(/_/g, '-').toLowerCase();
+
+/**
+ * Voz do aparelho para o idioma pedido: primeiro a da mesma região (pt-BR), depois a do mesmo idioma (pt-PT).
+ * Nunca devolve voz de outro idioma. Entre iguais, prefere a que funciona sem internet.
+ */
+export function pickVoice<V extends DeviceVoice>(voices: V[], lang: string): V | null {
+  const want = normLang(lang);
+  const offlineFirst = (list: V[]) => list.find((v) => !/network/i.test(v.identifier)) ?? list[0] ?? null;
+  return offlineFirst(voices.filter((v) => normLang(v.language) === want))
+    ?? offlineFirst(voices.filter((v) => normLang(v.language).split('-')[0] === want.split('-')[0]));
+}

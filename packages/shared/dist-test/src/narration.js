@@ -6,6 +6,7 @@ exports.slideSpeech = slideSpeech;
 exports.questionSpeech = questionSpeech;
 exports.feedbackSpeech = feedbackSpeech;
 exports.narrationFor = narrationFor;
+exports.pickVoice = pickVoice;
 exports.NARRATION_LANG = 'pt-BR';
 /** HTML/markdown leve fora, espaços normalizados (a voz não lê "<b>" nem "**"). */
 function speakable(text) {
@@ -43,4 +44,15 @@ function narrationFor(courseNarration, prefOn) {
     if (!courseNarration || prefOn === false)
         return null;
     return courseNarration;
+}
+const normLang = (l) => l.replace(/_/g, '-').toLowerCase();
+/**
+ * Voz do aparelho para o idioma pedido: primeiro a da mesma região (pt-BR), depois a do mesmo idioma (pt-PT).
+ * Nunca devolve voz de outro idioma. Entre iguais, prefere a que funciona sem internet.
+ */
+function pickVoice(voices, lang) {
+    const want = normLang(lang);
+    const offlineFirst = (list) => list.find((v) => !/network/i.test(v.identifier)) ?? list[0] ?? null;
+    return offlineFirst(voices.filter((v) => normLang(v.language) === want))
+        ?? offlineFirst(voices.filter((v) => normLang(v.language).split('-')[0] === want.split('-')[0]));
 }

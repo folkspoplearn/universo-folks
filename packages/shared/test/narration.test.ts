@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feedbackSpeech, narrationFor, questionSpeech, slideSpeech, speakable } from '../src/narration';
+import { feedbackSpeech, narrationFor, pickVoice, questionSpeech, slideSpeech, speakable } from '../src/narration';
 
 test('tela: usa o say; sem ele, título + texto (sem repetir o título)', () => {
   assert.equal(slideSpeech({ heading: 'A de abelha', text: 'Esta é a letra A.', say: 'Esta é a letra á, de abelha!' }), 'Esta é a letra á, de abelha!');
@@ -30,4 +30,16 @@ test('narração só com curso narrado e preferência ligada', () => {
   assert.equal(narrationFor('auto', false), null, 'desligou nos Ajustes: nem o automático fala');
   assert.equal(narrationFor(null, true), null);
   assert.equal(narrationFor('button', true), 'button');
+});
+
+test('voz do aparelho: pt-BR primeiro, outro português depois, nunca outro idioma', () => {
+  const v = (identifier: string, language: string) => ({ identifier, language });
+  const en = v('en-us-x-sfg-local', 'en-US'), pt = v('pt-pt-x-jmn-local', 'pt-PT');
+  const net = v('pt-br-x-afs-network', 'pt-BR'), br = v('pt-br-x-afs-local', 'pt-BR');
+  assert.equal(pickVoice([en, pt, net, br], 'pt-BR'), br);
+  assert.equal(pickVoice([en, pt, net], 'pt-BR'), net);
+  assert.equal(pickVoice([en, pt], 'pt-BR'), pt);
+  assert.equal(pickVoice([en], 'pt-BR'), null);
+  assert.equal(pickVoice([br, en], 'en-US'), en);
+  assert.equal(pickVoice([en, v('x', 'pt_BR')], 'pt-BR')?.identifier, 'x');
 });
