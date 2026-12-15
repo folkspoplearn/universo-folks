@@ -4,8 +4,8 @@ Primeira entrega da Escola, série por série. Aqui vão o **1º ano atualizado*
 
 | Série | Planetas (matérias) |
 |---|---|
-| 1º ano | `esc-letras` Português (13 unidades), `esc-mat1` Matemática (14), `esc-cie1` Ciências (9), `esc-his1` História (7), `esc-geo1` Geografia (6), `esc-edm1` Educação Digital (4) |
-| 2º ano | `esc-lp2` Português (13), `esc-mat2` Matemática (10), `esc-cie2` Ciências (8), `esc-his2` História (6), `esc-geo2` Geografia (9), `esc-edm2` Educação Digital (5) |
+| 1º ano | `esc-letras` Português (13 unidades), `esc-mat1` Matemática (14), `esc-cie1` Ciências (9), `esc-his1` História (7), `esc-geo1` Geografia (6), `esc-edm1` Educação Digital (4), `esc-ing1` Inglês (4) |
+| 2º ano | `esc-lp2` Português (13), `esc-mat2` Matemática (10), `esc-cie2` Ciências (8), `esc-his2` História (6), `esc-geo2` Geografia (9), `esc-edm2` Educação Digital (5), `esc-ing2` Inglês (5) |
 
 **Publicação:** o João vai validar a Escola inteira no fim. Por isso, importe sem publicar: os planetas da Escola só ficam visíveis para os alunos depois da aprovação dele.
 
@@ -90,3 +90,20 @@ Comparado tema a tema com a coleção "A Conquista" do PNLD 2027 (Português, Ma
 
 **Importador:** 0 erros.
 
+
+## Lote 62 · Escola: Inglês do 1º ao 5º ano (15/12/2026)
+Matéria nova nos anos iniciais. É a Língua Inglesa do PNLD 2027, de escolha opcional pelas redes. São cinco planetas, um por série: `esc-ing1` a `esc-ing5`.
+- **1º ano · "Hello, English!" (`esc-ing-1`):** Hello!; Colors; Numbers 1 to 10; Animals.
+- **2º ano · "English is fun" (`esc-ing-2`):** My body; Toys; Food; The sky; Shapes.
+- **3º ano · "English around me" (`esc-ing-3`):** At school; Clothes and colors; Numbers 11 to 20; My house; Farm and zoo.
+- **4º ano · "My English day" (`esc-ing-4`):** Days and months; I like…; Transport; Places in town.
+- **5º ano · "English in action" (`esc-ing-5`):** My day; Can you…?; The weather; Where is it? (in, on, near); Nice to meet you.
+
+**Voz em dois idiomas.** Nos campos de narração (`say` das aulas e das práticas, e `fb` do `KTAP`), o trecho entre `[[ ]]` é inglês e deve ser falado com voz en-US, um pouco mais devagar. O resto é falado em pt-BR. Exemplo: `Vermelho em inglês é [[red]].` São duas falas em sequência, sem cortar uma na outra. Os colchetes nunca aparecem na tela.
+
+**Widgets e metodologias.**
+- `KPAR` ganhou `en: true`: as palavras do lado esquerdo são faladas em inglês.
+- Figuras novas: as cores (`cor_red`, `cor_blue` etc.).
+- Metodologias de prática: `listen_pick_picture` (escuta a palavra e toca na figura), `read_pick_picture` (lê a palavra e toca na figura), `translate_word`, `listen_number` e `english_phrase`.
+
+**Importador:** 0 erros.
