@@ -3,6 +3,13 @@
 > Checklist do que as lojas pedem e do que já está pronto. App: Expo SDK 58, `apps/mobile`, build pelo EAS.
 > Identificadores: iOS `br.com.folks.universo`, Android `br.com.folks.universo`, nome "Universo Folks".
 
+## 0. Testar no celular sem a loja
+O perfil `preview` (`apps/mobile/eas.json`) gera um **APK** que se instala por link ou QR code, já apontando para a API de produção. Não precisa de conta no Google Play. Rode em `apps/mobile`:
+1. `npx eas-cli init`: cria o projeto na Expo (só na primeira vez).
+2. `npx eas-cli build -p android --profile preview`: compila na nuvem e devolve o link. Na primeira vez, aceite que a Expo gere a chave de assinatura.
+
+O perfil `production` gera o AAB, que é o arquivo enviado ao Google Play.
+
 ## 1. Bloqueios antes de enviar
 | # | O que falta | Por quê |
 |---|---|---|

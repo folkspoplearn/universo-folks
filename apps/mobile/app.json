@@ -2,6 +2,7 @@
   "expo": {
     "name": "Universo Folks",
     "slug": "universo-folks",
+    "owner": "kewen.dev",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -50,12 +51,18 @@
         {
           "microphonePermission": "O Universo Folks usa o microfone para ouvir a nota que você toca ou canta nas práticas de música. O som não é gravado."
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#03040f"
+    "backgroundColor": "#03040f",
+    "extra": {
+      "eas": {
+        "projectId": "8383e3cb-23ec-4dd9-9de8-333a8253fc91"
+      }
+    }
   }
 }

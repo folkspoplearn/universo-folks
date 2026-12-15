@@ -8,6 +8,7 @@
     "@folks/shared": "file:../../packages/shared",
     "@tanstack/react-query": "^5.107.1",
     "expo": "~58.0.24",
+    "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
@@ -50,7 +51,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "web:dev": "CI=1 expo start --web --port 8081"
+    "web:dev": "CI=1 expo start --web --port 8081",
+    "eas-build-pre-install": "cd ../.. && npm ci -w @folks/shared --no-audit --no-fund && npm run build -w @folks/shared"
   },
   "private": true
 }

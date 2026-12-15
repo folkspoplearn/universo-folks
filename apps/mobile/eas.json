@@ -1,0 +1,21 @@
+{
+  "cli": { "version": ">=16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": {
+      "node": "24.21.0",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://folks-api-gilt.vercel.app/api",
+        "EXPO_PUBLIC_SITE_URL": "https://universo-folks-web.vercel.app"
+      }
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "extends": "base",
+      "autoIncrement": true
+    }
+  }
+}
