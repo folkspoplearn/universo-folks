@@ -18,6 +18,9 @@ export interface VideoProgressResult {
   next?: { lessonId?: string | null; [k: string]: unknown } | null;
 }
 
+/** O Vimeo recusou o vídeo: privado, apagado ou "não listado" sem o código de acesso. */
+export const VIDEO_LOAD_ERROR = 'Não foi possível abrir este vídeo. Avise o suporte para corrigirmos o link.';
+
 /** De quanto em quanto tempo (segundos reais) o progresso é enviado à API. */
 export const VIDEO_REPORT_EVERY_S = 10;
 
@@ -26,14 +29,18 @@ export const VIDEO_REPORT_EVERY_S = 10;
  * O servidor também limita (anti-pulo), mas assim o aluno vê o progresso real.
  */
 export function createWatchTracker(opts: { durationSeconds?: number | null; minWatchPct?: number | null; alreadyWatched?: number } = {}) {
-  const duration = opts.durationSeconds ?? 0;
+  let duration = opts.durationSeconds ?? 0;
   const pct = opts.minWatchPct ?? 90;
   let watched = opts.alreadyWatched ?? 0;
   let last: number | null = null;
   let lastReportAt = 0;
   return {
-    /** Recebe a posição atual do player (evento timeupdate). Devolve o total assistido. */
-    tick(seconds: number) {
+    /**
+     * Recebe a posição atual do player (evento timeupdate). Devolve o total assistido.
+     * `playerDuration`: duração que o player informa, usada quando a API ainda não a conhece.
+     */
+    tick(seconds: number, playerDuration?: number) {
+      if (!duration && playerDuration && playerDuration > 0) duration = playerDuration;
       // avanço pequeno = reprodução normal (até 2x); salto maior = o aluno arrastou a barra
       if (last !== null && seconds > last && seconds - last <= 3) watched = Math.min(duration || Infinity, Math.max(watched, seconds));
       last = seconds;

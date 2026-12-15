@@ -18,7 +18,7 @@ export default function AulaPage() {
   const l = q.data!;
   const back = { href: `/estudar/curso/${l.courseId}`, label: 'Voltar à trilha' };
   if (l.type === 'LESSON' && l.content?.slides?.length) return <><PageTitle back={back} title={l.title} /><SlidesPlayer lessonId={l.id} courseId={l.courseId} slides={l.content.slides} /></>;
-  if (l.type === 'VIDEO' && l.video) return <><PageTitle back={back} title={l.title} /><VideoPlayer lessonId={l.id} courseId={l.courseId} video={l.video} /></>;
+  if (l.type === 'VIDEO' && l.video) return <><PageTitle back={back} title={l.title} /><VideoPlayer lessonId={l.id} courseId={l.courseId} video={l.video} description={l.description} /></>;
   if (l.type === 'PRACTICE' && l.questions?.length) return <><PageTitle back={back} title={l.title} /><PracticePlayer lessonId={l.id} courseId={l.courseId} questions={l.questions} /></>;
   return (
     <>

@@ -1,7 +1,7 @@
 import { KNOWN_CATEGORIES, SCHEMA_VERSION } from '../schema';
 import type { Bundle, Course, Exam, GeneratorSpec, Lesson, Planet, Question, Slide, Unit } from '../schema';
 import { Reporter } from '../report';
-import { clean, keyNorm, parseVimeo, slugify } from '../text';
+import { clean, keyNorm, parseVimeo, slugify, vimeoUrlFrom } from '../text';
 
 /**
  * Adaptador TOLERANTE: aceita o JSON que o Claude costuma gerar em conversas
@@ -503,6 +503,41 @@ function slidesFrom(o: Obj, title: string, ctx?: AdapterCtx, path = ''): Slide[]
   return [{ heading: title, text: content }];
 }
 
+/**
+ * Vídeo dentro de uma tela (widget VIDEO) vira etapa de VÍDEO própria: é ela que a web e o app tocam,
+ * que conta os 90% assistidos e que aparece no quadro de vídeos do MASTER. As outras telas seguem na
+ * aula, na mesma ordem. O texto da tela do vídeo vira a descrição da etapa.
+ */
+function splitVideoSlides(slides: Slide[], title: string, path: string, rep: Reporter): Lesson[] {
+  const out: Lesson[] = [];
+  let screens: Slide[] = [];
+  let parts = 0;
+  const flush = () => {
+    if (!screens.length) return;
+    parts++;
+    out.push({ type: 'LESSON', title: parts > 1 ? `${title} (parte ${parts})` : title, slides: screens });
+    screens = [];
+  };
+  slides.forEach((s, i) => {
+    if (s.widget?.type !== 'VIDEO') { screens.push(s); return; }
+    flush();
+    const ref = pick(s.widget, A.video);
+    const url = vimeoUrlFrom(ref);
+    const name = clean(s.heading) ?? title;
+    if (!url) rep.warn(`${path}.slides[${i}].widget`, 'video.url_missing', `Vídeo "${name}" sem link válido do Vimeo: ficará pendente (ligue depois pela pasta do Vimeo)`);
+    out.push({
+      type: 'VIDEO',
+      title: name,
+      videoTitle: name,
+      ...(s.text ? { description: s.text } : {}),
+      vimeoUrl: url,
+      ...(s.check ? { check: s.check } : {}),
+    });
+  });
+  flush();
+  return out;
+}
+
 function adaptLessonList(list: unknown[], path: string, ctx: AdapterCtx, course: { exam?: Exam | null; examFromLessons?: boolean }): Lesson[] {
   const { rep } = ctx;
   const out: Lesson[] = [];
@@ -543,6 +578,8 @@ function adaptLessonList(list: unknown[], path: string, ctx: AdapterCtx, course:
       let url: string | null = videoUrl && /^https?:\/\//.test(videoUrl) ? videoUrl : null;
       if (!url) rep.warn(p, 'video.url_missing', `Vídeo "${title}" sem URL do Vimeo: ficará pendente (ligue depois pela pasta do Vimeo)`);
       else if (!parseVimeo(url)) { rep.warn(p, 'video.not_vimeo', `URL não é do Vimeo: ${url}`); }
+      const checkRaw = pick(raw, ['check', 'conferir', 'conferirapidinho', 'checagem']);
+      const check = isObj(checkRaw) ? adaptQuestion(checkRaw, `${p}.check`, ctx) : undefined;
       out.push({
         type: 'VIDEO',
         title,
@@ -551,6 +588,7 @@ function adaptLessonList(list: unknown[], path: string, ctx: AdapterCtx, course:
         vimeoUrl: url,
         durationSeconds: toSeconds(pick(raw, A.duration)),
         transcript: pickStr(raw, A.transcript),
+        ...(check ? { check } : {}),
       });
       // prática embutida no vídeo (formato MCP "practice" ou "perguntas" dentro do vídeo)
       const prac = pick(raw, A.practice);
@@ -592,7 +630,7 @@ function adaptLessonList(list: unknown[], path: string, ctx: AdapterCtx, course:
     const slides = slidesFrom(raw, title, ctx, p);
     if (!slides.length) rep.error(p, 'lesson.empty', `Aula "${title}" sem conteúdo (telas/texto)`);
     if (inferred && slides.length) rep.info(p, 'lesson.type_inferred', 'Etapa sem tipo tratada como aula (telas)');
-    out.push({ type: 'LESSON', title, slides });
+    out.push(...splitVideoSlides(slides, title, p, rep));
   });
   return out;
 }

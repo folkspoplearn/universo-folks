@@ -91,3 +91,13 @@ test('termos e privacidade: versão, seções e campos da empresa a preencher', 
   assert.ok(p.sections.some((s) => /Crianças/.test(s.title)), 'a política trata de crianças e adolescentes');
   assert.ok(Array.isArray(legalPending()));
 });
+
+test('sem duração na API, usa a duração informada pelo player', async () => {
+  const { createWatchTracker } = await import('../src');
+  const t = createWatchTracker({});
+  t.tick(0, 10); t.tick(2, 10); t.tick(4, 10); t.tick(5, 10);
+  assert.equal(t.pctWatched, 50);
+  const known = createWatchTracker({ durationSeconds: 20 });
+  known.tick(0, 10); known.tick(2, 10);
+  assert.equal(known.pctWatched, 10, 'a duração da API continua valendo');
+});

@@ -1,6 +1,7 @@
 import { bundleSchema, KNOWN_GENERATORS, KNOWN_METHODOLOGIES, KNOWN_WIDGETS } from './schema';
 import type { Bundle, Question } from './schema';
 import { Reporter } from './report';
+import { parseVimeo } from './text';
 
 const zPath = (path: PropertyKey[]) =>
   path.map((s, i) => (typeof s === 'number' ? `[${s}]` : `${i ? '.' : ''}${String(s)}`)).join('');
@@ -86,6 +87,11 @@ export function validateBundle(b: Bundle, rep: Reporter): Bundle | null {
             l.questions.forEach((q, qi) => checkQuestion(q, `${lp}.questions[${qi}]`, rep));
             l.generators?.forEach((g, gi) => checkGeneratorMethodology(g.methodology, `${lp}.generators[${gi}]`, rep));
             if (l.questionsPerRound && l.questionsPerRound > l.questions.length && !l.generators?.length) rep.warn(lp, 'practice.round_too_big', `Rodada de ${l.questionsPerRound} questões, mas o banco só tem ${l.questions.length}`);
+          }
+          if (l.type === 'VIDEO') {
+            const v = l.vimeoUrl ? parseVimeo(l.vimeoUrl) : null;
+            if (v && !v.hash) rep.warn(lp, 'video.no_hash', `Vídeo "${l.title}" (${v.id}) sem o código de acesso: se for "não listado" no Vimeo, não abre. Use o link completo (vimeo.com/ID/código)`);
+            if (l.check) checkQuestion(l.check, `${lp}.check`, rep);
           }
           if (l.type === 'LESSON') {
             l.slides.forEach((sl, si) => {

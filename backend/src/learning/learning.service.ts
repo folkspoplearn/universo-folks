@@ -299,9 +299,9 @@ export class LearningService {
     });
     await this.touchEnrollment(user.id, lesson.unit.courseId, lessonId);
     const requiredSeconds = duration ? Math.ceil((duration * lesson.minWatchPct) / 100) : null;
-    if (!reached) return { completed: existing?.status === 'COMPLETED', watchedSeconds: watched, requiredSeconds };
     // já concluído: rever conta engajamento uma vez (no fim do vídeo), não a cada envio de progresso
-    if (existing?.status === 'COMPLETED' && !ended) return { completed: true, alreadyCompleted: true, watchedSeconds: watched, requiredSeconds, next: await this.nextStep(user.id, lesson.unit.courseId) };
+    if (existing?.status === 'COMPLETED' && (!ended || !reached)) return { completed: true, alreadyCompleted: true, watchedSeconds: watched, requiredSeconds, next: await this.nextStep(user.id, lesson.unit.courseId) };
+    if (!reached) return { completed: false, watchedSeconds: watched, requiredSeconds };
     return this.completeLesson(user, lesson, { xp: lesson.xpReward });
   }
 

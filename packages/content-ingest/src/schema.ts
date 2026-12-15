@@ -143,6 +143,8 @@ export const lessonSchema = z.discriminatedUnion('type', [
     vimeoUrl: z.string().nullable(),
     durationSeconds: z.number().int().positive().optional(),
     transcript: z.string().optional(),
+    /** "confere rapidinho" sobre o vídeo: fica guardado na etapa (a web e o app ainda não exibem) */
+    check: questionSchema.optional(),
   }),
   z.object({
     type: z.literal('PRACTICE'),

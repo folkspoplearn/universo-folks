@@ -32,6 +32,14 @@ export function parseVimeo(url: string): { id: string; hash?: string } | null {
   return { id: m[1], hash: m[2] ?? h?.[1] };
 }
 
+/** Link do Vimeo a partir do que vem no widget VIDEO: "ID", "ID/código" ou a URL inteira. */
+export function vimeoUrlFrom(ref: unknown): string | null {
+  const s = clean(ref);
+  if (!s) return null;
+  if (/^\d+(\/[a-zA-Z0-9]+)?$/.test(s)) return `https://vimeo.com/${s}`;
+  return /^https?:\/\//.test(s) && parseVimeo(s) ? s : null;
+}
+
 /** JSON estável (chaves ordenadas) para hash de conteúdo. */
 export function stableStringify(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;

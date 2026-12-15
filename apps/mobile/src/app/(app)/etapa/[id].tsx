@@ -47,7 +47,7 @@ export default function Etapa() {
           <Text weight="black" size={24} style={{ marginBottom: 16 }}>{l.title}</Text>
           {l.type === 'VIDEO' && l.video ? (
             <>
-              <VideoPlayer lessonId={l.id} video={l.video} onCompleted={completed} />
+              <VideoPlayer lessonId={l.id} video={l.video} description={l.description} onCompleted={completed} />
               {!done && <View style={{ marginTop: 14 }}><Guide mood="wave" look={look} text="Vídeo curto e direto ao ponto. Depois, a prática fixa o que você viu." /></View>}
             </>
           ) : l.type === 'LESSON' && l.content?.slides?.length ? (

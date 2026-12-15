@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { Course, Lesson, Planet, Plan, Question } from '@folks/content-ingest';
 import { parseVimeo, slugify, toStorage } from '@folks/content-ingest';
 import { PrismaService } from '../prisma/prisma.service';
+import type { VimeoVideoInfo } from '../vimeo/vimeo.service';
 
 type Tx = Prisma.TransactionClient;
 type PlanPlanet = Plan['planets'][number];
@@ -31,7 +32,7 @@ export class ContentIngestWriter {
   async writePlanet(
     planet: Planet,
     planRow: PlanPlanet,
-    opts: { importId: string; publish: boolean; durations?: Map<string, number> },
+    opts: { importId: string; publish: boolean; videos?: Map<string, VimeoVideoInfo> },
   ): Promise<PlanetWriteResult> {
     const result: PlanetWriteResult = { slug: planet.slug, name: planet.name, action: planRow.action, courses: [], videosPending: 0 };
     if (planRow.action !== 'CREATE' && planRow.action !== 'UPDATE') {
@@ -80,7 +81,7 @@ export class ContentIngestWriter {
     return result;
   }
 
-  private async writeCourse(tx: Tx, planetId: string, c: Course, order: number, action: 'CREATE' | 'REPLACE', hash: string, opts: { importId: string; publish: boolean; durations?: Map<string, number> }) {
+  private async writeCourse(tx: Tx, planetId: string, c: Course, order: number, action: 'CREATE' | 'REPLACE', hash: string, opts: { importId: string; publish: boolean; videos?: Map<string, VimeoVideoInfo> }) {
     // modelo de trilha (ADR 0013): só quando a importação informa; código inexistente já virou aviso na prévia
     const trailTemplateId = c.trailTemplate ? ((await tx.trailTemplate.findUnique({ where: { code: c.trailTemplate }, select: { id: true } }))?.id ?? null) : undefined;
     const data = {
@@ -129,6 +130,7 @@ export class ContentIngestWriter {
           lastContentLessonId = row.id;
         } else if (l.type === 'VIDEO') {
           const v = l.vimeoUrl ? parseVimeo(l.vimeoUrl) : null;
+          const info = l.vimeoUrl ? opts.videos?.get(l.vimeoUrl) : undefined;
           const row = await tx.lesson.create({
             data: {
               ...base,
@@ -137,8 +139,11 @@ export class ContentIngestWriter {
               videoTitle: l.videoTitle ?? l.title,
               vimeoUrl: l.vimeoUrl,
               vimeoVideoId: v?.id ?? null,
-              vimeoHash: v?.hash ?? null,
-              durationSeconds: l.durationSeconds ?? (l.vimeoUrl ? opts.durations?.get(l.vimeoUrl) : undefined) ?? null,
+              vimeoHash: v?.hash ?? info?.hash ?? null,
+              durationSeconds: l.durationSeconds ?? info?.durationSeconds ?? null,
+              thumbnailUrl: info?.thumbnail ?? null,
+              vimeoSyncedAt: info ? new Date() : null,
+              ...(l.check ? { content: { check: l.check } as unknown as Prisma.InputJsonValue } : {}),
             },
           });
           lastContentLessonId = row.id;

@@ -24,6 +24,7 @@ Regras:
   - Tela de aula com sons: "audioDemos": [{"label":"Subiu","caption":"...","sequence":[["n",48],["n",55]]}] ou {"label":"...","url":"https://.../arquivo.mp3"}.
   - Questão "ouça e responda": "audio": {"kind":"NOTES","sequence":[...]} ou {"kind":"URL","url":"https://..."} ou {"kind":"TTS","lang":"en-US","text":"..."}; methodology "listen_choose".
   - Prática no microfone (tocar ou cantar a nota): SIMULATOR {"simulator":{"id":"mic_pitch","target":"E2" ou "targets":["E2","A2"],"instrument":"violao"|"voz"}}; methodology "play_or_sing_note". Voz aceita qualquer oitava.
+- Vídeo: sempre com o link completo copiado do botão Compartilhar do Vimeo (https://vimeo.com/ID/código). Sem o código, vídeo "não listado" não abre. Prefira a etapa VIDEO; um widget {"type":"VIDEO","vimeo":"ID/código"} na tela também é aceito e vira etapa de vídeo.
 - Telas (slides) podem ter textParts, widget {type,...}, check (uma questão "confere rapidinho") e audioDemos.
 - Narração em voz alta (cursos de "para-a-escola"): "say" na tela (lido ao abrir; sem ele, lê título + texto) e "say" na questão (lido ANTES de responder; sem ele, lê o enunciado), sempre em português. No curso, "narration": "auto" (1º ano: lê sozinho) ou "button" (só pelo botão). "speakAfterAnswer" é só para a frase em outro idioma falada DEPOIS da resposta (ex.: inglês, lang "en-US").
 - Práticas podem ter questionsPerRound e generators [{methodology, data}].

@@ -10,7 +10,7 @@ import { validateBundle } from './validate';
 export * from './schema';
 export * from './report';
 export * from './plan';
-export { slugify, parseVimeo, contentHash } from './text';
+export { slugify, parseVimeo, vimeoUrlFrom, contentHash } from './text';
 export { extractJsonBlocks } from './extract';
 export { looksPortuguese } from './adapters/lenient';
 export { CONVERSION_PROMPT } from './prompt';
@@ -66,6 +66,7 @@ export function statsOf(b: Bundle): IngestStats {
         if (l.type === 'PRACTICE') countQs(l.questions);
         if (l.type === 'LESSON') for (const sl of l.slides) { if (sl.widget) inc(s.widgets, sl.widget.type); if (sl.check) countQs([sl.check]); }
         if (l.type === 'VIDEO' && !l.vimeoUrl) s.videosPending++;
+        if (l.type === 'VIDEO' && l.check) countQs([l.check]);
       }
     }
   }

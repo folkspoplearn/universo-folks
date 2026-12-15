@@ -75,7 +75,9 @@ export class VimeoService {
     if (!parsed) return null;
     if (!this.enabled) return parsed;
     try {
-      return { ...parsed, ...this.mapVideo(await this.request(`/videos/${parsed.id}?fields=${VIDEO_FIELDS}`)), hash: parsed.hash ?? undefined };
+      // sem o código no link informado, vale o que o Vimeo devolve (vídeo não listado só toca com ele)
+      const info = this.mapVideo(await this.request(`/videos/${parsed.id}?fields=${VIDEO_FIELDS}`));
+      return { ...info, id: parsed.id, hash: parsed.hash ?? info.hash };
     } catch (e: any) {
       this.log.warn(`Falha ao consultar vídeo ${parsed.id} no Vimeo: ${e?.message}`);
       return parsed;

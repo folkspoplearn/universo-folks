@@ -33,6 +33,14 @@ Detalhes em `knowledge/produto/tipos-de-questao-e-widgets.md`.
 - Depois de gravar: `review_planet_videos` (Claude) ou Conteúdo › planeta › Organizar vídeos (MASTER) para conferir e corrigir equívocos.
 - Exemplo real: planeta Excel (pasta 30131059, 5 módulos × 5 vídeos).
 
+## Vídeo dentro de uma tela da aula (2026-12-15)
+O conteúdo do Empresarial traz o vídeo como widget da tela: `"widget": {"type":"VIDEO","vimeo":"ID/código"}`.
+- A importação separa esse vídeo em uma **etapa de vídeo própria**, antes das outras telas da mesma aula. É ela que a web e o app tocam, que conta os 90% assistidos e que aparece em Organizar vídeos.
+- O título da tela vira o título da etapa e o texto vira a apresentação, mostrada acima do vídeo. `vimeo` aceita `ID`, `ID/código` ou a URL inteira.
+- A pergunta "confere rapidinho" da tela do vídeo fica guardada na etapa (`content.check`). A web e o app ainda não a exibem.
+- **Vídeo sem código de acesso** gera o aviso `video.no_hash`: se for "não listado" no Vimeo, não abre. Com `VIMEO_ACCESS_TOKEN` na API, a gravação busca o código, a duração e a miniatura no Vimeo (até 12 s por gravação); o que faltar vem pelo botão de sincronizar do menu Vídeos (Vimeo).
+- Teste: `backend/test/e2e/video-na-tela.mjs`.
+
 ## Curso em CONFLICT (já tem progresso de alunos)
 A importação nunca sobrescreve trilha com progresso. Para trocar:
 1. Arquive o curso antigo: `DELETE /api/master/content/courses/{id}`. Com progresso, a rota **arquiva** em vez de apagar, e o arquivamento fica na auditoria.

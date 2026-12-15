@@ -17,7 +17,7 @@ import {
 } from '@folks/content-ingest';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { VimeoService } from '../vimeo/vimeo.service';
+import { VimeoService, VimeoVideoInfo } from '../vimeo/vimeo.service';
 import { AuthUser } from '../common/types';
 import { PaginationQuery, pageResult, paginate } from '../common/dto/pagination.dto';
 import { ContentIngestWriter, PlanetWriteResult } from './content-ingest.writer';
@@ -46,6 +46,8 @@ export interface ApplyOptions {
 }
 
 const MAX_RAW = 20 * 1024 * 1024;
+/** teto da consulta ao Vimeo antes de gravar (a função da Vercel tem 60 s para tudo) */
+const VIMEO_PREFETCH_MS = 12_000;
 
 /**
  * Pipeline de importação de conteúdo gerado no Claude:
@@ -207,11 +209,11 @@ export class ContentImportService {
     const results: PlanetWriteResult[] = [];
     try {
       plan = planImport(bundle, await this.snapshot(bundle), strategy); // plano fresco, contra o banco de agora
-      const durations = await this.prefetchDurations(bundle);
+      const videos = await this.prefetchVideos(bundle, plan);
       for (const planet of chosen) {
         const planRow = plan.planets.find((p) => p.slug === planet.slug)!;
         try {
-          results.push(await this.writer.writePlanet(planet, planRow, { importId: id, publish: !!opts.publish, durations }));
+          results.push(await this.writer.writePlanet(planet, planRow, { importId: id, publish: !!opts.publish, videos }));
         } catch (e: any) {
           this.log.error(`Falha ao gravar planeta ${planet.slug}: ${e?.message}`);
           results.push({ slug: planet.slug, name: planet.name, action: 'FAILED', courses: [], videosPending: 0, error: String(e?.message ?? e).slice(0, 500) });
@@ -299,15 +301,27 @@ export class ContentImportService {
     return { ...plan, invalidPlanets: invalid };
   }
 
-  /** Duração dos vídeos no Vimeo, buscada ANTES da transação (I/O externo fora do banco). */
-  private async prefetchDurations(bundle: Bundle) {
-    const map = new Map<string, number>();
+  /**
+   * Duração, miniatura e código de acesso dos vídeos no Vimeo, buscados ANTES da transação (I/O externo
+   * fora do banco). Só dos cursos que serão gravados, em paralelo e com limite de tempo: um lote grande
+   * não pode estourar o tempo da função. O que faltar vem depois pelo botão "Sincronizar" (Vídeos).
+   */
+  private async prefetchVideos(bundle: Bundle, plan: Plan) {
+    const map = new Map<string, VimeoVideoInfo>();
     if (!this.vimeo.enabled) return map;
-    const urls = [...new Set(bundle.planets.flatMap((p) => p.courses.flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => (l.type === 'VIDEO' && l.vimeoUrl && !l.durationSeconds ? [l.vimeoUrl] : []))))))];
-    for (const url of urls) {
-      const info = await this.vimeo.getVideo(url);
-      if (info?.durationSeconds) map.set(url, info.durationSeconds);
-    }
+    const writes = new Set(plan.planets.flatMap((p) => p.courses.filter((c) => c.action === 'CREATE' || c.action === 'REPLACE').map((c) => c.key)));
+    const urls = [...new Set(bundle.planets.flatMap((p) => p.courses.filter((c) => writes.has(c.key)).flatMap((c) => c.units.flatMap((u) => u.lessons.flatMap((l) => (l.type === 'VIDEO' && l.vimeoUrl ? [l.vimeoUrl] : []))))))];
+    const deadline = Date.now() + VIMEO_PREFETCH_MS;
+    let next = 0;
+    const worker = async () => {
+      while (next < urls.length && Date.now() < deadline) {
+        const url = urls[next++];
+        const info = await this.vimeo.getVideo(url);
+        if (info?.name) map.set(url, info);
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
+    if (map.size < urls.length) this.log.warn(`Vimeo: ${urls.length - map.size} de ${urls.length} vídeos sem dados na importação`);
     return map;
   }
 

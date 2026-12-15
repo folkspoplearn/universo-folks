@@ -50,6 +50,8 @@ Campos comuns a todos os tipos:
 | `PRON` | Cartões que falam a palavra em inglês |
 | `PHRASE` | Frases com tradução e áudio |
 
+O widget `VIDEO` é a exceção: a importação o transforma em etapa de vídeo (ver importacao-de-conteudo.md).
+
 Widget fora dessa lista gera aviso: exige desenvolvimento no app.
 
 ## Catálogo de metodologias (menu Metodologia, ADR 0013)

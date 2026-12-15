@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { createWatchTracker, errorMessage, type LessonVideo, type VideoProgressResult } from '@folks/shared';
+import { VIDEO_LOAD_ERROR, createWatchTracker, errorMessage, type LessonVideo, type VideoProgressResult } from '@folks/shared';
 import type { VimeoUrl } from '@vimeo/player';
 import { useSession } from '@/lib/session';
 import { Button, Card, Progress } from './ui';
@@ -12,7 +12,7 @@ import { Button, Card, Progress } from './ui';
  * Etapa de vídeo (Vimeo). O tempo assistido em reprodução contínua vai para a API a cada 10 s;
  * a API aplica o anti-pulo e conclui a etapa ao atingir a % mínima (padrão 90%).
  */
-export function VideoPlayer({ lessonId, courseId, video }: { lessonId: string; courseId: string; video: LessonVideo }) {
+export function VideoPlayer({ lessonId, courseId, video, description }: { lessonId: string; courseId: string; video: LessonVideo; description?: string | null }) {
   const { api } = useSession();
   const router = useRouter();
   const qc = useQueryClient();
@@ -26,25 +26,31 @@ export function VideoPlayer({ lessonId, courseId, video }: { lessonId: string; c
     if (!frame.current || !video.embedUrl) return;
     let alive = true;
     let completed = false;
+    // o player manda "pausa" junto com o "fim": só a resposta do fim traz o XP e a próxima etapa
+    let finishing = false;
     let player: import('@vimeo/player').default | null = null;
     const t = tracker.current;
     const send = async (ended = false) => {
-      if (completed) return;
+      if (completed || (finishing && !ended)) return;
+      if (ended) finishing = true;
       try {
         const r = await api.learning.videoProgress(lessonId, t.watched, ended);
+        if (!ended && finishing) return;
         if (r.completed && alive) {
           completed = true;
           setDone(r);
           await qc.invalidateQueries({ queryKey: ['trail', courseId] });
         }
-      } catch (e) { if (alive) setErr(errorMessage(e)); }
+      } catch (e) { if (alive) setErr(errorMessage(e)); } finally { if (ended) finishing = false; }
     };
     // o SDK mexe em window: carrega só no navegador
     import('@vimeo/player').then(({ default: Player }) => {
       if (!alive || !frame.current) return;
       player = new Player(frame.current, { url: video.embedUrl as VimeoUrl, responsive: true, dnt: true, title: false, byline: false, portrait: false });
-      player.on('timeupdate', ({ seconds }: { seconds: number }) => {
-        t.tick(seconds);
+      // vídeo privado, apagado ou "não listado" sem o código de acesso
+      player.ready().catch(() => { if (alive) setErr(VIDEO_LOAD_ERROR); });
+      player.on('timeupdate', ({ seconds, duration }: { seconds: number; duration: number }) => {
+        t.tick(seconds, duration);
         setPct(t.pctWatched);
         if (t.shouldReport()) void send();
       });
@@ -58,6 +64,7 @@ export function VideoPlayer({ lessonId, courseId, video }: { lessonId: string; c
   const required = !!video.durationSeconds;
   return (
     <div className="mx-auto max-w-3xl">
+      {description && <p className="mb-4 text-lg leading-relaxed text-muted">{description}</p>}
       <div ref={frame} className="overflow-hidden rounded-3xl border border-line bg-black" />
       <div className="mt-4 flex items-center gap-3">
         <Progress value={done ? 100 : pct} className="flex-1" />
