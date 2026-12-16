@@ -10,7 +10,7 @@ const NEW_KEY = 'feedback.fundamentos-do-feedback';
 let fails = 0, total = 0;
 const ok = (c, m, x) => { total++; console.log(`${c ? '✔' : '✘'} ${m}${x !== undefined ? ' -> ' + JSON.stringify(x).slice(0, 300) : ''}`); if (!c) fails++; };
 const call = async (m, p, t, b) => { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b ? JSON.stringify(b) : undefined }); const x = await r.text(); try { return { status: r.status, body: JSON.parse(x) }; } catch { return { status: r.status, body: x }; } };
-const sql = (q) => JSON.parse(execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'folks', '-d', DB, '-tAc', q], { cwd: process.env.BACKEND_DIR, encoding: 'utf8' }).trim() || 'null');
+const sql = (q) => JSON.parse(execFileSync('docker', ['compose', '--env-file', '/dev/null', 'exec', '-T', 'postgres', 'psql', '-U', 'folks', '-d', DB, '-tAc', q], { cwd: process.env.BACKEND_DIR, encoding: 'utf8' }).trim() || 'null');
 for (let i = 0; i < 40; i++) { try { if ((await fetch(API.replace('/api', '/health'))).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
 
 const T = (await call('POST', '/auth/login', null, { email: 'master@folks.com.br', password: 'TroqueEssaSenha123' })).body.accessToken;

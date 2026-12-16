@@ -54,6 +54,7 @@ export default function ImportacaoDetalhe() {
         <Stat label="Erros" value={v.errors} tone={v.errors ? 'red' : 'green'} />
         <Stat label="Vídeos sem link" value={v.stats?.videosPending ?? 0} tone="amber" />
       </section>
+      {v.status === 'FAILED' && v.result?.error && <Card className="mb-4 border-red/40 text-sm"><b className="text-red">A última gravação falhou.</b> <span className="text-muted">{v.result.error}</span></Card>}
       <Tabs active={tab} onChange={setTab} tabs={[{ key: 'previa', label: 'Prévia da gravação' }, { key: 'problemas', label: 'Problemas', count: v.issues.length }, { key: 'json', label: 'JSON normalizado' }]} />
       {tab === 'previa' && (
         <div className="flex flex-col gap-4">

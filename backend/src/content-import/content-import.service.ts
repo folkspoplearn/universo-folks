@@ -48,6 +48,9 @@ export interface ApplyOptions {
 const MAX_RAW = 20 * 1024 * 1024;
 /** teto da consulta ao Vimeo antes de gravar (a função da Vercel tem 60 s para tudo) */
 const VIMEO_PREFETCH_MS = 12_000;
+/** gravação parada há mais que isso foi interrompida (ex.: a função da Vercel morre aos 60 s) */
+const STALE_APPLY_MS = 5 * 60_000;
+const INTERRUPTED = 'A gravação foi interrompida antes de terminar. Grave de novo para completar: o que já entrou não é duplicado.';
 
 /**
  * Pipeline de importação de conteúdo gerado no Claude:
@@ -127,11 +130,13 @@ export class ContentImportService {
         skip,
         take,
         orderBy: { createdAt: 'desc' },
-        select: { id: true, label: true, filename: true, format: true, status: true, stats: true, errorCount: true, warningCount: true, via: true, createdAt: true, appliedAt: true },
+        select: { id: true, label: true, filename: true, format: true, status: true, stats: true, errorCount: true, warningCount: true, via: true, createdAt: true, appliedAt: true, updatedAt: true },
       }),
       this.prisma.contentImport.count({ where }),
     ]);
-    return pageResult(items, total, page, pageSize);
+    const stale = items.filter((i) => this.interrupted(i)).map((i) => i.id);
+    if (stale.length) await this.releaseInterrupted(stale);
+    return pageResult(items.map((i) => (stale.includes(i.id) ? { ...i, status: 'FAILED' as const } : i)), total, page, pageSize);
   }
 
   async get(id: string) {
@@ -333,7 +338,21 @@ export class ContentImportService {
   private async find(id: string) {
     const row = await this.prisma.contentImport.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Importação não encontrada');
-    return row;
+    if (!this.interrupted(row) || !(await this.releaseInterrupted([id]))) return row;
+    return this.prisma.contentImport.findUniqueOrThrow({ where: { id } });
+  }
+
+  private interrupted(r: { status: ContentImportStatus; updatedAt: Date }) {
+    return r.status === 'APPLYING' && Date.now() - r.updatedAt.getTime() > STALE_APPLY_MS;
+  }
+
+  /** Solta a importação presa em "gravando": vira FALHOU e pode ser gravada de novo ou descartada. */
+  private async releaseInterrupted(ids: string[]) {
+    const r = await this.prisma.contentImport.updateMany({
+      where: { id: { in: ids }, status: 'APPLYING', updatedAt: { lt: new Date(Date.now() - STALE_APPLY_MS) } },
+      data: { status: 'FAILED', result: { error: INTERRUPTED } },
+    });
+    return r.count > 0;
   }
 
   private view(row: Awaited<ReturnType<ContentImportService['find']>>) {

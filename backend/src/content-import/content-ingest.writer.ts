@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Course, Lesson, Planet, Plan, Question } from '@folks/content-ingest';
@@ -16,6 +17,17 @@ export interface PlanetWriteResult {
   courses: Array<{ key: string; title: string; action: string; courseId?: string; reason?: string }>;
   videosPending: number;
   error?: string;
+}
+
+interface CourseRows {
+  units: Prisma.UnitCreateManyInput[];
+  lessons: Prisma.LessonCreateManyInput[];
+  questions: Prisma.QuestionCreateManyInput[];
+  options: Prisma.QuestionOptionCreateManyInput[];
+}
+
+function* chunks<T>(list: T[], size = 500) {
+  for (let i = 0; i < list.length; i += size) yield list.slice(i, i + size);
 }
 
 const XP: Record<Lesson['type'], number> = { LESSON: 5, VIDEO: 10, PRACTICE: 10, GENERATED_PRACTICE: 10, INTERACTIVE: 20 };
@@ -119,60 +131,63 @@ export class ContentIngestWriter {
       await tx.course.update({ where: { id: courseId }, data: { ...data, code: existing.code ?? c.key, ...(status ? { status } : {}) } });
     }
 
+    // Monta a trilha inteira em memória e grava em lotes. Uma ida ao banco por etapa e por questão
+    // estourava o tempo da função (60 s) quando o banco fica longe da API.
+    const rows: CourseRows = { units: [], lessons: [], questions: [], options: [] };
     for (const [ui, u] of c.units.entries()) {
-      const unit = await tx.unit.create({ data: { courseId, title: u.title, description: u.description ?? null, accessTier: u.accessTier ?? null, themeColor: u.color ?? null, sortOrder: ui } });
-      let lastContentLessonId: string | undefined; // prática se refere ao vídeo/aula anterior
+      const unitId = randomUUID();
+      rows.units.push({ id: unitId, courseId, title: u.title, description: u.description ?? null, accessTier: u.accessTier ?? null, themeColor: u.color ?? null, sortOrder: ui });
+      let lastContentLessonId: string | null = null; // prática se refere ao vídeo/aula anterior
       for (const [li, l] of u.lessons.entries()) {
-        const base = { unitId: unit.id, title: l.title, sortOrder: li, xpReward: XP[l.type] };
+        const id = randomUUID();
+        const base = { id, unitId, title: l.title, sortOrder: li, xpReward: XP[l.type] };
         if (l.type === 'LESSON') {
           // telas: texto em partes, widget interativo e "confere rapidinho" ficam no JSON da aula
-          const row = await tx.lesson.create({ data: { ...base, type: 'LESSON', content: { slides: l.slides } as unknown as Prisma.InputJsonValue } });
-          lastContentLessonId = row.id;
+          rows.lessons.push({ ...base, type: 'LESSON', content: { slides: l.slides } as unknown as Prisma.InputJsonValue });
+          lastContentLessonId = id;
         } else if (l.type === 'VIDEO') {
           const v = l.vimeoUrl ? parseVimeo(l.vimeoUrl) : null;
           const info = l.vimeoUrl ? opts.videos?.get(l.vimeoUrl) : undefined;
-          const row = await tx.lesson.create({
-            data: {
-              ...base,
-              type: 'VIDEO',
-              description: l.description ?? null,
-              videoTitle: l.videoTitle ?? l.title,
-              vimeoUrl: l.vimeoUrl,
-              vimeoVideoId: v?.id ?? null,
-              vimeoHash: v?.hash ?? info?.hash ?? null,
-              durationSeconds: l.durationSeconds ?? info?.durationSeconds ?? null,
-              thumbnailUrl: info?.thumbnail ?? null,
-              vimeoSyncedAt: info ? new Date() : null,
-              ...(l.check ? { content: { check: l.check } as unknown as Prisma.InputJsonValue } : {}),
-            },
+          rows.lessons.push({
+            ...base,
+            type: 'VIDEO',
+            description: l.description ?? null,
+            videoTitle: l.videoTitle ?? l.title,
+            vimeoUrl: l.vimeoUrl,
+            vimeoVideoId: v?.id ?? null,
+            vimeoHash: v?.hash ?? info?.hash ?? null,
+            durationSeconds: l.durationSeconds ?? info?.durationSeconds ?? null,
+            thumbnailUrl: info?.thumbnail ?? null,
+            vimeoSyncedAt: info ? new Date() : null,
+            ...(l.check ? { content: { check: l.check } as unknown as Prisma.InputJsonValue } : {}),
           });
-          lastContentLessonId = row.id;
+          lastContentLessonId = id;
         } else if (l.type === 'PRACTICE') {
-          const row = await tx.lesson.create({
-            data: {
-              ...base,
-              type: 'PRACTICE',
-              questionSource: 'BANK',
-              passingPct: l.passingPct ?? 0,
-              isReview: !!l.isReview,
-              relatedLessonId: lastContentLessonId ?? null,
-              questionCount: l.questionsPerRound ?? null,
-              generators: l.generators?.map((g) => g.methodology) ?? [],
-              generatorSpecs: l.generators?.length ? (l.generators as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-            },
+          rows.lessons.push({
+            ...base,
+            type: 'PRACTICE',
+            questionSource: 'BANK',
+            passingPct: l.passingPct ?? 0,
+            isReview: !!l.isReview,
+            relatedLessonId: lastContentLessonId,
+            questionCount: l.questionsPerRound ?? null,
+            generators: l.generators?.map((g) => g.methodology) ?? [],
+            generatorSpecs: l.generators?.length ? (l.generators as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           });
-          await this.writeQuestions(tx, { lessonId: row.id }, l.questions);
+          this.addQuestions(rows, { lessonId: id }, l.questions);
         } else if (l.type === 'GENERATED_PRACTICE') {
-          await tx.lesson.create({ data: { ...base, type: 'PRACTICE', questionSource: 'GENERATED', generators: l.generators, questionCount: l.questionCount, isReview: !!l.isReview } });
+          rows.lessons.push({ ...base, type: 'PRACTICE', questionSource: 'GENERATED', generators: l.generators, questionCount: l.questionCount, isReview: !!l.isReview });
         } else {
-          await tx.lesson.create({ data: { ...base, type: 'INTERACTIVE', interactivePackageId: l.interactivePackageId } });
+          rows.lessons.push({ ...base, type: 'INTERACTIVE', interactivePackageId: l.interactivePackageId });
         }
       }
     }
 
     if (c.exam) {
-      const exam = await tx.exam.create({
+      const examId = randomUUID();
+      await tx.exam.create({
         data: {
+          id: examId,
           courseId,
           title: c.exam.title,
           questionSource: c.exam.questionSource,
@@ -183,28 +198,33 @@ export class ContentIngestWriter {
           shuffle: true,
         },
       });
-      if (c.exam.questions?.length) await this.writeQuestions(tx, { examId: exam.id }, c.exam.questions);
+      if (c.exam.questions?.length) this.addQuestions(rows, { examId }, c.exam.questions);
     }
+    // a ordem respeita as chaves estrangeiras
+    if (rows.units.length) await tx.unit.createMany({ data: rows.units });
+    for (const data of chunks(rows.lessons)) await tx.lesson.createMany({ data });
+    for (const data of chunks(rows.questions)) await tx.question.createMany({ data });
+    for (const data of chunks(rows.options, 2000)) await tx.questionOption.createMany({ data });
     return courseId;
   }
 
-  private async writeQuestions(tx: Tx, target: { lessonId?: string; examId?: string }, qs: Question[]) {
+  private addQuestions(rows: CourseRows, target: { lessonId?: string; examId?: string }, qs: Question[]) {
     for (const [i, q] of qs.entries()) {
       const st = toStorage(q);
-      await tx.question.create({
-        data: {
-          ...target,
-          type: st.type,
-          prompt: st.prompt,
-          explanation: st.explanation,
-          methodology: st.methodology,
-          timeLimitMs: st.timeLimitMs,
-          data: st.data ? (st.data as Prisma.InputJsonValue) : Prisma.DbNull,
-          media: st.media ? (st.media as Prisma.InputJsonValue) : Prisma.DbNull,
-          sortOrder: i,
-          ...(st.options.length ? { options: { create: st.options.map((o, j) => ({ ...o, sortOrder: j })) } } : {}),
-        },
+      const id = randomUUID();
+      rows.questions.push({
+        id,
+        ...target,
+        type: st.type,
+        prompt: st.prompt,
+        explanation: st.explanation,
+        methodology: st.methodology,
+        timeLimitMs: st.timeLimitMs,
+        data: st.data ? (st.data as Prisma.InputJsonValue) : Prisma.DbNull,
+        media: st.media ? (st.media as Prisma.InputJsonValue) : Prisma.DbNull,
+        sortOrder: i,
       });
+      st.options.forEach((o, j) => rows.options.push({ ...o, questionId: id, sortOrder: j }));
     }
   }
 }

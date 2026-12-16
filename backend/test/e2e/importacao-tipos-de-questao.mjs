@@ -18,7 +18,7 @@ async function call(method, path, token, body) {
   let j; try { j = JSON.parse(t); } catch { j = t; }
   return { status: r.status, body: j };
 }
-const sql = (q) => JSON.parse(execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'folks', '-d', DB, '-tAc', q], { cwd: process.env.BACKEND_DIR, encoding: 'utf8' }).trim() || 'null');
+const sql = (q) => JSON.parse(execFileSync('docker', ['compose', '--env-file', '/dev/null', 'exec', '-T', 'postgres', 'psql', '-U', 'folks', '-d', DB, '-tAc', q], { cwd: process.env.BACKEND_DIR, encoding: 'utf8' }).trim() || 'null');
 
 const login = async (email, password) => (await call('POST', '/auth/login', null, { email, password })).body;
 const MASTER = (await login('master@folks.com.br', 'TroqueEssaSenha123')).accessToken;

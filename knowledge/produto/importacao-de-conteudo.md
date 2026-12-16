@@ -77,6 +77,8 @@ Roteiro de teste: `backend/test/e2e/arquivar-e-recriar-curso.mjs`.
   - `planets: ["slug"]` grava só os planetas escolhidos.
 - Tudo nasce **rascunho**. Publique depois, ou use `publish: true`.
 - Reenviar o mesmo material é seguro: nada é duplicado.
+- **Gravação em lotes (2026-12-16):** a trilha é montada em memória e gravada com poucas idas ao banco (`createMany`). Antes era uma por etapa e por questão, e em produção (cada consulta leva ~0,6 s) até 89 questões passavam dos 60 s da Vercel.
+- **Gravação interrompida:** parada em "Gravando" há mais de 5 minutos, a importação vira **Falhou** sozinha ao abrir a lista ou o detalhe, e pode ser gravada de novo. Teste: `backend/test/e2e/importacao-interrompida.mjs`.
 
 ## Depois de gravar
 - Vídeos pendentes: `POST /api/master/content/courses/{id}/vimeo/link-folder` (casa pelo título do vídeo; rode com `dryRun` antes).
