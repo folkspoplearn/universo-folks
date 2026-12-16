@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { QUESTION_TYPE_LABEL, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion } from '@folks/shared';
+import { QUESTION_TYPE_LABEL, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion, type SceneResult } from '@folks/shared';
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
 import { NarrationButton } from './sound/narration-button';
 import { useSession } from '@/lib/session';
 import { Button, Card, Progress, Text, s as ui } from './ui';
 import { QuestionVisual } from './question-visual';
+import { QuestionScene, SceneOutcome } from './scene';
 import type { AstroLook } from './space/astro-art';
 import { Astronaut } from './space/astronaut';
 import { QuestionSound } from './sound/question-sound';
@@ -18,6 +19,7 @@ type Item = {
   correctOptionIds?: string[]; feedback?: { optionId: string; feedback: string }[];
   answer?: number | string[]; pairs?: { left: string; right: string }[];
   wrong?: { text: string; group: number; feedback?: string | null }[];
+  scene?: SceneResult;
 };
 type Result = { correct: number; total: number; scorePct: number; xpEarned: number; items: Item[] };
 
@@ -70,11 +72,13 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
           const it = byId.get(x.id);
           return (
             <Card key={x.id} style={{ borderColor: it?.correct ? `${colors.green}66` : `${colors.red}66` }}>
+              {x.scene && <Text tone="muted" size={13} style={{ fontStyle: 'italic', marginBottom: 4 }}>“{x.scene.says}”</Text>}
               <Text weight="bold" size={14}>{k + 1}. {x.prompt}</Text>
               <QuestionVisual visual={x.visual} />
               <Text weight="bold" size={13} style={{ marginTop: 4, color: it?.correct ? colors.green : colors.red }}>{it?.correct ? 'Certa' : 'Errada'}</Text>
-              {!it?.correct && <CorrectAnswer q={x} item={it} />}
-              {!!it?.explanation && <Text tone="muted" size={13} style={{ marginTop: 6 }}>{it.explanation}</Text>}
+              {!it?.correct && it?.scene?.kind !== 'SERVICE' && <CorrectAnswer q={x} item={it} />}
+              {!!it?.explanation && it.scene?.kind !== 'SERVICE' && <Text tone="muted" size={13} style={{ marginTop: 6 }}>{it.explanation}</Text>}
+              <SceneOutcome scene={x.scene} result={it?.scene} />
             </Card>
           );
         })}
@@ -91,6 +95,7 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
           <Text tone="amber" weight="black" size={11} style={{ letterSpacing: 0.6, flex: 1 }}>{QUESTION_TYPE_LABEL[q.type].toUpperCase()} · {i + 1}/{questions.length}</Text>
           <NarrationButton narrator={narrator} text={speech} />
         </View>
+        <QuestionScene scene={q.scene} />
         <Text weight="black" size={19} style={{ marginTop: 6 }}>{q.prompt}</Text>
         <QuestionVisual visual={q.visual} />
         <QuestionSound key={q.id} spec={soundOf(q.audio)} />

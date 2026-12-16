@@ -68,3 +68,17 @@ Metodologias conhecidas:
 `adjust_simulator`, `build_sentence`, `calc_number`, `choose_action`, `classify`, `compare_images`, `contraction`, `diagnose_image`, `dialog_choice`, `fill_gap`, `identify_by_function`, `identify_on_image`, `listen_choose`, `match_pairs`, `multiple_choice`, `order_steps`, `situation_choice`, `true_false`.
 
 A descrição de cada uma está no `formats` do `folks-cursos.json` do cliente.
+
+## Cenas nas questões (atendimento e planilha, 2026-12-16)
+A questão pode trazer uma **cena** (`scene`): um personagem fala e a pessoa decide o que fazer. Vale para qualquer curso.
+| Tipo | Antes de responder | Depois da correção |
+|---|---|---|
+| `SERVICE` (atendimento) | personagem, rótulo ("Ana · ao telefone") e a fala | a reação do cliente à resposta escolhida, a satisfação (0 a 100) e o porquê; se errou, "O caminho que funciona"; no fim, o princípio |
+| `SHEET` (planilha) | personagem, a fala e a planilha do jeito que está | a planilha resolvida ("Veja na planilha") e a legenda |
+
+- **Sigilo:** reações, satisfação, princípio, planilha final e legenda revelam a resposta. A API só os envia na correção da prática (`publicQuestion` × `gradeQuestion`) e **nunca** na prova.
+- **Importação:** aceita `serviceScene` e `scene` (com `sheetBefore`/`sheetAfter`/`proofCaption`) do conteúdo do cliente e grava num formato único em `questions.media.scene`. Reação cujo texto não casa com a alternativa gera o aviso `scene.reaction_missing`.
+- **Planilha:** `sheetView` (`@folks/shared`) calcula as fórmulas em português (SOMA, MÉDIA, MÁXIMO, MÍNIMO, CONT.VALORES, CONT.NÚM e contas), mostra `#####` quando o número não cabe e desenha destaque, filtro e gráfico. Fórmula fora dessa lista aparece como `#NOME?`.
+- **Personagens:** os 9 desenhos do cliente ficam em `packages/shared/src/characters.ts`, com 4 expressões; a expressão vem da satisfação.
+- Componentes: `apps/web/src/components/scene.tsx` e `apps/mobile/src/components/scene.tsx`. Teste: `backend/test/e2e/cenas.mjs`.
+- Conteúdo importado antes desta data perdeu as cenas: importe de novo (o curso em rascunho, sem progresso, é substituído).

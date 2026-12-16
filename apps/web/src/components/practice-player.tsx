@@ -3,10 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { QUESTION_TYPE_LABEL, encodeWav, errorMessage, isAnswered, renderSequence, soundOf, type AnswerPayload, type PublicQuestion, type SoundSpec } from '@folks/shared';
+import { QUESTION_TYPE_LABEL, encodeWav, errorMessage, isAnswered, renderSequence, soundOf, type AnswerPayload, type PublicQuestion, type SceneResult, type SoundSpec } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Button, Card, Progress, cx } from './ui';
 import { QuestionVisual } from './question-visual';
+import { QuestionScene, SceneOutcome } from './scene';
 
 type Draft = Partial<AnswerPayload>;
 /** O que a API devolve por questão depois da correção (ver gradeQuestion). */
@@ -20,6 +21,7 @@ type Item = {
   answer?: number | string[];
   pairs?: Array<{ left: string; right: string }>;
   wrong?: Array<{ text: string; group: number; feedback?: string | null }>;
+  scene?: SceneResult;
 };
 type Result = { correct: number; total: number; scorePct: number; xpEarned: number; items: Item[] };
 
@@ -72,11 +74,13 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
             const it = byId.get(x.id);
             return (
               <Card key={x.id} className={cx('p-4', it?.correct ? 'border-green/40' : 'border-red/40')}>
+                {x.scene && <p className="mb-1 text-sm italic text-muted">“{x.scene.says}”</p>}
                 <div className="text-sm font-bold">{k + 1}. {x.prompt}</div>
                 <QuestionVisual visual={x.visual} />
                 <div className={cx('mt-1 text-sm font-bold', it?.correct ? 'text-green' : 'text-red')}>{it?.correct ? 'Certa' : 'Errada'}{it?.selfReported ? ' (resultado informado pelo simulador)' : ''}</div>
-                {!it?.correct && <CorrectAnswer q={x} item={it} />}
-                {it?.explanation && <p className="mt-2 text-sm text-muted">{it.explanation}</p>}
+                {!it?.correct && it?.scene?.kind !== 'SERVICE' && <CorrectAnswer q={x} item={it} />}
+                {it?.explanation && it.scene?.kind !== 'SERVICE' && <p className="mt-2 text-sm text-muted">{it.explanation}</p>}
+                <SceneOutcome scene={x.scene} result={it?.scene} />
               </Card>
             );
           })}
@@ -91,6 +95,7 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
       <Progress value={(i / questions.length) * 100} className="mb-6" />
       <Card className="p-6 md:p-8">
         <div className="text-xs font-extrabold uppercase tracking-wide text-amber">{QUESTION_TYPE_LABEL[q.type]} · {i + 1}/{questions.length}</div>
+        <div className="mt-4"><QuestionScene scene={q.scene} /></div>
         <h2 className="mt-2 text-xl font-extrabold">{q.prompt}</h2>
         <QuestionVisual visual={q.visual} />
         <SoundButton key={q.id} spec={soundOf(q.audio)} />

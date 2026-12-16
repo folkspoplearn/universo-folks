@@ -318,8 +318,35 @@ function questionExtras(raw: Obj) {
   }
   const say = pickSay(raw);
   if (say) out.say = say;
+  const scene = adaptScene(raw);
+  if (scene) out.scene = scene;
   return out;
 }
+
+/** "serviceScene" (atendimento) e "scene" (planilha) do conteúdo do cliente → cena única; aceita a já normalizada. */
+function adaptScene(raw: Obj): Record<string, unknown> | undefined {
+  const service = pick(raw, ['servicescene', 'cenaatendimento']);
+  if (isObj(service) && pickStr(service, ['says'])) {
+    const reactions = (Array.isArray(service.options) ? service.options : []).filter(isObj).map((o) => ({
+      text: String(o.text ?? ''), reaction: String(o.reaction ?? ''),
+      ...(typeof o.satisfaction === 'number' ? { satisfaction: o.satisfaction } : {}), ...(typeof o.why === 'string' ? { why: o.why } : {}),
+    }));
+    return { kind: 'SERVICE', ...textFields(service, ['who', 'label', 'says', 'principle']), reactions };
+  }
+  const scene = pick(raw, ['scene', 'cena']);
+  if (!isObj(scene)) return undefined;
+  if (typeof scene.kind === 'string') return scene;
+  if (typeof scene.says !== 'string' || !scene.says) return undefined;
+  return {
+    kind: 'SHEET',
+    ...(typeof scene.character === 'string' ? { who: scene.character } : {}),
+    ...textFields(scene, ['label', 'says']),
+    ...(isObj(scene.sheetBefore) ? { before: scene.sheetBefore } : {}),
+    ...(isObj(scene.sheetAfter) ? { after: scene.sheetAfter } : {}),
+    ...(typeof scene.proofCaption === 'string' ? { caption: scene.proofCaption } : {}),
+  };
+}
+const textFields = (o: Obj, keys: string[]) => Object.fromEntries(keys.filter((k) => typeof o[k] === 'string' && o[k]).map((k) => [k, o[k]]));
 
 /** narração: "say" (ou falar/narração), texto ou { text } */
 const SAY = ['say', 'falar', 'fala', 'narracao', 'narration', 'narrar'];

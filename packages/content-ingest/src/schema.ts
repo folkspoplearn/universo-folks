@@ -73,6 +73,41 @@ const saySchema = z.string().min(1).max(600);
 /** "auto" = lê sozinho a cada tela e pergunta (1º ano); "button" = só pelo botão de alto-falante */
 export const NARRATION_MODES = ['auto', 'button'] as const;
 
+/** planilha de uma cena do Excel (mesmos campos do widget XL): dados, estilo, seleção, destaques, gráfico */
+export const sheetSchema = z.looseObject({
+  data: z.array(z.array(z.string().max(500)).max(26)).min(1).max(60),
+  style: z.record(z.string(), z.looseObject({})).optional(),
+  hl: z.record(z.string(), z.string()).optional(),
+  cw: z.record(z.string(), z.number()).optional(),
+  sel: z.string().optional(),
+  chart: z.looseObject({ type: z.string(), rg: z.string() }).optional(),
+});
+/**
+ * Cena da questão: um personagem fala e a pessoa decide o que fazer.
+ * `reactions`, `principle`, `after` e `caption` revelam a resposta: só saem da API depois da correção.
+ */
+export const sceneSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('SERVICE'),
+    who: z.string().optional(),
+    label: z.string().optional(),
+    says: z.string().min(1),
+    /** o que o cliente responde a cada alternativa (casada pelo texto) e a satisfação dele (0 a 100) */
+    reactions: z.array(z.object({ text: z.string().min(1), reaction: z.string(), satisfaction: z.number().min(0).max(100).optional(), why: z.string().optional() })).default([]),
+    principle: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('SHEET'),
+    who: z.string().optional(),
+    label: z.string().optional(),
+    says: z.string().min(1),
+    before: sheetSchema.optional(),
+    after: sheetSchema.optional(),
+    caption: z.string().optional(),
+  }),
+]);
+export type Scene = z.infer<typeof sceneSchema>;
+
 const questionBase = {
   prompt: z.string().min(3),
   explanation: z.string().optional(),
@@ -86,6 +121,8 @@ const questionBase = {
   speakAfterAnswer: speakSchema.optional(),
   /** narração da pergunta, lida ANTES de responder (sem ela, a narração lê o enunciado) */
   say: saySchema.optional(),
+  /** cena: o personagem, o que ele diz e a planilha (ver sceneSchema) */
+  scene: sceneSchema.optional(),
 };
 
 export const choiceQuestionSchema = z.object({ ...questionBase, type: z.enum(CHOICE_TYPES), options: z.array(optionSchema).min(2).max(8) });

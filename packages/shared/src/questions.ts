@@ -1,3 +1,5 @@
+import type { PublicScene } from './scene';
+
 /**
  * Questões como a API entrega ao aluno (SEM resposta) e o formato da resposta.
  * Espelha packages/content-ingest/src/questions.ts (ADR 0011).
@@ -15,6 +17,8 @@ interface Base {
   audio?: { kind: 'TTS'; lang: string; text: string } | { kind: 'NOTES'; sequence: unknown[] } | { kind: 'URL'; url: string };
   /** narração da pergunta, lida antes de responder (sem ela, lê o enunciado) */
   say?: string;
+  /** cena: o personagem, o que ele diz e a planilha */
+  scene?: PublicScene;
 }
 export type PublicQuestion =
   | (Base & { type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE'; options: Array<{ id: string; text: string }> })

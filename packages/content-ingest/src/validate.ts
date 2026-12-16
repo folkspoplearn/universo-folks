@@ -54,6 +54,11 @@ function checkQuestion(q: Question, path: string, rep: Reporter) {
       return;
     }
   }
+  if (q.scene?.kind === 'SERVICE') {
+    const has = new Set(q.scene.reactions.map((r) => r.text.trim()));
+    const missing = q.options.filter((o) => !has.has(o.text.trim())).length;
+    if (missing) rep.warn(path, 'scene.reaction_missing', `Cena de atendimento: ${missing} alternativa(s) sem a reação do cliente (o texto precisa ser igual ao da alternativa)`);
+  }
   const n = q.options.filter((o) => o.isCorrect).length;
   if (n === 0) rep.error(path, 'question.no_correct', `Sem alternativa correta: "${q.prompt.slice(0, 80)}"`);
   if (q.type === 'SINGLE_CHOICE' && n > 1) rep.error(path, 'question.multiple_correct', 'Escolha única com mais de uma correta');

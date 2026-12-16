@@ -27,7 +27,7 @@ export interface QuestionStorage {
 /** Formato canônico -> linhas do banco. */
 export function toStorage(q: Question): QuestionStorage {
   const media: Record<string, unknown> = {};
-  for (const k of ['visual', 'visualAfterAnswer', 'audio', 'speakAfterAnswer', 'say'] as const) if (q[k] !== undefined) media[k] = q[k];
+  for (const k of ['visual', 'visualAfterAnswer', 'audio', 'speakAfterAnswer', 'say', 'scene'] as const) if (q[k] !== undefined) media[k] = q[k];
   let data: Record<string, unknown> | null = null;
   switch (q.type) {
     case 'NUMBER': data = { answer: q.answer, ...(q.tolerance !== undefined ? { tolerance: q.tolerance } : {}) }; break;
@@ -87,6 +87,26 @@ function shuffledNot<T>(arr: T[], forbidden: T[], rnd: () => number): T[] {
   return [...arr].reverse();
 }
 
+/** Cena ANTES da resposta: sem reações, satisfação, princípio e planilha final (revelam a alternativa certa). */
+function publicScene(s: Obj) {
+  return {
+    kind: s.kind, says: s.says,
+    ...(s.who ? { who: s.who } : {}), ...(s.label ? { label: s.label } : {}),
+    ...(s.kind === 'SHEET' && s.before ? { sheet: s.before } : {}),
+  };
+}
+
+/** Cena DEPOIS da resposta: como a conversa seguiu (e o caminho que funciona) ou a prova na planilha. */
+function sceneAfter(s: Obj, q: StoredQuestion, chosenIds: string[]) {
+  if (s.kind === 'SHEET') return s.after ? { kind: 'SHEET', sheet: s.after, ...(s.caption ? { caption: s.caption } : {}) } : undefined;
+  const list: Array<{ text: string; reaction: string; satisfaction?: number; why?: string }> = Array.isArray(s.reactions) ? s.reactions : [];
+  const of = (o?: { text: string }) => (o ? list.find((r) => norm(r.text) === norm(o.text)) : undefined);
+  const chosenOption = q.options.find((o) => chosenIds.includes(o.id));
+  const chosen = of(chosenOption);
+  const best = chosenOption?.isCorrect ? undefined : of(q.options.find((o) => o.isCorrect));
+  return { kind: 'SERVICE', ...(chosen ? { chosen } : {}), ...(best ? { best } : {}), ...(s.principle ? { principle: s.principle } : {}) };
+}
+
 /**
  * O que o aluno recebe: NUNCA inclui a resposta (isCorrect, answer, group, pares certos).
  * Peças, pares e itens chegam embaralhados.
@@ -106,6 +126,7 @@ export function publicQuestion(q: PublicSource, opts: { shuffleOptions?: boolean
     ...(m.visual ? { visual: m.visual } : {}),
     ...(m.audio ? { audio: m.audio } : {}),
     ...(typeof m.say === 'string' ? { say: m.say } : {}),
+    ...(m.scene ? { scene: publicScene(obj(m.scene)) } : {}),
   };
   switch (q.type) {
     case 'NUMBER':
@@ -206,9 +227,10 @@ export function gradeQuestion(q: StoredQuestion, a: AnswerPayload | undefined): 
       const right = q.options.filter((o) => o.isCorrect).map((o) => o.id).sort();
       const chosen = [...new Set(a?.optionIds ?? [])].sort();
       const ok = right.length > 0 && right.length === chosen.length && right.every((id, i) => id === chosen[i]);
+      const scene = m.scene ? sceneAfter(obj(m.scene), q, chosen) : undefined;
       return {
         correct: ok,
-        feedback: { ...after, correctOptionIds: right, feedback: q.options.filter((o) => chosen.includes(o.id) && o.feedback).map((o) => ({ optionId: o.id, feedback: o.feedback })) },
+        feedback: { ...after, ...(scene ? { scene } : {}), correctOptionIds: right, feedback: q.options.filter((o) => chosen.includes(o.id) && o.feedback).map((o) => ({ optionId: o.id, feedback: o.feedback })) },
       };
     }
   }
