@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { LEGAL_INFO, LEGAL_PATHS, errorMessage } from '@folks/shared';
 import { useSession } from '@/lib/session';
+import { PasswordInput } from '@/components/password-input';
 import { Button, Card } from '@/components/ui';
 import { LegalFooter } from '@/components/legal/legal-doc';
 
@@ -56,11 +57,7 @@ export function DeleteAccount() {
         ) : status === 'auth' ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm">Conectado como <b>{user?.email}</b>.</p>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-bold text-muted">Confirme com a sua senha</span>
-              <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
-                className="rounded-xl border border-line bg-bg-2 px-4 py-3 text-ink outline-none focus:border-amber" />
-            </label>
+            <PasswordInput label="Confirme com a sua senha" value={password} onChange={setPassword} />
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-1" />
               <span>Entendi que a exclusão é definitiva e não pode ser desfeita.</span>

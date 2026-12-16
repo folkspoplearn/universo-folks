@@ -6,6 +6,14 @@
 - `/entrar`: e-mail e senha. Quem tem mais de um perfil (Master + Individual, ou empresa + Individual) vai para `/contexto`.
 - `/contexto` ("Entrar como"): Master, cada empresa (como admin ou colaborador) e Individual. A troca é feita pela API (`/auth/switch-context`). Dá para voltar a ela pelo menu do usuário.
 - Sair revoga o refresh token no servidor.
+- **Telas básicas de conta na web (2026-12-16):**
+  - `/esqueci-senha`: pede o link de nova senha (a resposta não revela se o e-mail tem conta).
+  - `/nova-senha?token=` e `/convite?token=`: abertas pelos e-mails da API; criam a senha e já entram. Sem `RESEND_API_KEY` na API, **nenhum e-mail sai**.
+  - `/cadastro`: conta grátis, com as mesmas regras do app (idade, aceite, responsável, código da empresa).
+  - `/conta` ("Minha conta e senha" no menu do usuário, todos os perfis): nome, trocar senha, entrar na empresa pelo código, sair e excluir.
+- **Todo campo de senha tem o botão de mostrar/ocultar:** `PasswordInput` na web e `PasswordField` no app. Não usar `<input type="password">` direto.
+- Trocar a senha encerra todas as sessões na API; a web e o app entram de novo sozinhos, no mesmo perfil.
+- Teste: `backend/test/e2e/conta-na-web.mjs`.
 
 ## Web (`apps/web`)
 ### MASTER (`/master`) — gestão de toda a plataforma
@@ -55,6 +63,7 @@ Início, cursos, planeta, trilha, **vídeo do Vimeo**, aula em telas e prática 
   - O desenho do astronauta e os ícones são os SVG do protótipo (`astro-art.js`, `icons.ts`), animados com Reanimated.
 - **Entrada no app:**
   - **Entrar:** e-mail e senha, com o **botão de mostrar/ocultar a senha** (olho). O mesmo campo é usado em todas as senhas do app.
+  - **Esqueci minha senha** (`/esqueci-senha`): pede o link por e-mail; a senha nova é criada na web.
   - **Criar conta grátis** (`/cadastro`): nome, e-mail, data de nascimento (DD/MM/AAAA, obrigatória: define menor de idade) e senha; código da empresa opcional ("Tenho um código da minha empresa"). Chama `POST /auth/register` e já entra logado: sem código, como aluno **B2C no plano Básico**; com código, como colaborador da empresa.
 - **Abas (como no protótipo):** Início, Cursos, **Hangar**, **Empresa** (só colaborador) ou **Premium** (só aluno B2C) e **Ajustes**.
   - **Hangar** (personalização do astronauta): traje, detalhes, viseira, cabeça e costas (`GET /me/hangar`, `PUT /me/hangar/:itemId`). Item liberado por nível (cada 200 XP) ou exclusivo Premium; tocar num bloqueado explica o que falta. A roupa escolhida aparece no **astronauta de todas as telas** (`outfitOf` no `@folks/shared`); o figurino do planeta (cabeça, costas, objeto) continua por cima.

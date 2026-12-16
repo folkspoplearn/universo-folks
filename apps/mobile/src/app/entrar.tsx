@@ -33,6 +33,9 @@ export default function Entrar() {
         <Card style={{ gap: 14 }}>
           <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
           <PasswordField label="Senha" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" onSubmitEditing={submit} />
+          <Link href="/esqueci-senha" asChild>
+            <Pressable accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-end' }}><Text weight="bold" tone="amber" size={14}>Esqueci minha senha</Text></Pressable>
+          </Link>
           {error && <Text tone="red" weight="bold" accessibilityRole="alert">{error}</Text>}
           <Button title="Entrar" onPress={submit} loading={busy} disabled={!email || !password} />
         </Card>

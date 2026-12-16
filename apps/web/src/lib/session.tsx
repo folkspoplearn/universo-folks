@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiError, apiErrorFrom, areaFor, createApiClient, type ActiveContext, type ApiClient, type Area, type ContextMode, type SessionUser } from '@folks/shared';
+import { ApiError, apiErrorFrom, areaFor, createApiClient, sameContext, type ActiveContext, type ApiClient, type Area, type ContextMode, type RegisterInput, type SessionUser } from '@folks/shared';
 import { PUBLIC_API_URL } from './env';
 
 /** offline = servidor fora do ar: mantém a sessão e tenta de novo (não manda para o login). */
@@ -18,6 +18,13 @@ interface SessionValue {
   endedByUser: boolean;
   api: ApiClient;
   login: (email: string, password: string) => Promise<SessionData>;
+  /** cadastro gratuito (aluno) ou com o código da empresa: já entra logado */
+  register: (b: RegisterInput) => Promise<SessionData>;
+  /** senha nova pelo link do e-mail; também aceita o convite da empresa */
+  resetPassword: (b: { token: string; password: string; displayName?: string }) => Promise<SessionData>;
+  /** a API encerra todas as sessões ao trocar a senha: entra de novo aqui, no mesmo perfil */
+  changePassword: (current: string, next: string) => Promise<void>;
+  joinCompany: (code: string) => Promise<SessionData>;
   logout: () => Promise<void>;
   /** tenta renovar de novo (tela de "sem conexão") */
   retry: () => void;
@@ -128,6 +135,17 @@ function SessionProvider({ children, onReset }: { children: React.ReactNode; onR
       endedByUser,
       api,
       login: async (email, password) => { onReset(); setEndedByUser(false); const d = await bff('/entrar', { email, password }); apply(d); return d; },
+      register: async (b) => { onReset(); setEndedByUser(false); const d = await bff('/cadastro', b); apply(d); return d; },
+      resetPassword: async (b) => { onReset(); setEndedByUser(false); const d = await bff('/nova-senha', b); apply(d); return d; },
+      changePassword: async (current, next) => {
+        await api.auth.changePassword(current, next);
+        if (!data) return;
+        try {
+          const d = await bff('/entrar', { email: data.user.email, password: next });
+          apply(sameContext(d.context, data.context) ? d : await bff('/contexto', { mode: data.context.mode, tenantId: data.context.tenantId ?? undefined }, d.accessToken));
+        } catch { apply(null); } // a senha já mudou: só falta entrar de novo com ela
+      },
+      joinCompany: async (code) => { const d = await bff('/empresa', { code }, token.get()); onReset(); apply(d); return d; },
       retry: () => setAttempt((n) => n + 1),
       logout: async () => { setEndedByUser(true); await bff('/sair').catch(() => undefined); onReset(); apply(null); },
       switchContext: async (mode, tenantId) => { const d = await bff('/contexto', { mode, tenantId }, token.get()); onReset(); apply(d); return d; },

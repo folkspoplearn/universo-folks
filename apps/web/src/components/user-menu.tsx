@@ -24,6 +24,7 @@ export function UserMenu() {
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-line bg-bg-2 p-2 shadow-2xl" onMouseLeave={() => setOpen(false)}>
           <div className="px-3 py-2 text-xs text-muted">{user.email}</div>
+          <Link href="/conta" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-bold hover:bg-card">Minha conta e senha</Link>
           <Link href="/contexto" className="block rounded-xl px-3 py-2 text-sm font-bold hover:bg-card">Trocar perfil / empresa</Link>
           <button
             onClick={async () => { await logout(); router.replace('/entrar'); }}

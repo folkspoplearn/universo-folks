@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiError, authApi, createApiClient, isStudyContext, type ActiveContext, type ApiClient, type ContextMode, type SessionUser, type TokenPair } from '@folks/shared';
+import { ApiError, authApi, createApiClient, isStudyContext, sameContext, type ActiveContext, type ApiClient, type ContextMode, type RegisterInput, type SessionUser, type TokenPair } from '@folks/shared';
 import { API_URL } from './env';
 import { refreshStore } from './secure';
 
@@ -16,7 +16,11 @@ interface SessionValue {
   api: ApiClient;
   login: (email: string, password: string) => Promise<void>;
   /** cadastro gratuito (B2C): já entra logado no plano Básico */
-  register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }) => Promise<void>;
+  register: (b: RegisterInput) => Promise<void>;
+  /** envia o link de nova senha por e-mail (a senha é criada na web) */
+  forgotPassword: (email: string) => Promise<void>;
+  /** a API encerra todas as sessões ao trocar a senha: entra de novo aqui, no mesmo perfil */
+  changePassword: (current: string, next: string) => Promise<void>;
   /** entra numa empresa pelo código e passa a estudar nela */
   joinCompany: (code: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -108,6 +112,15 @@ function SessionProvider({ children, onReset }: { children: React.ReactNode; onR
       retry: () => setAttempt((n) => n + 1),
       login: async (email, password) => { onReset(); await apply(await auth.login(email.trim(), password)); },
       register: async (b) => { onReset(); await apply(await auth.register({ ...b, email: b.email.trim(), name: b.name.trim() })); },
+      forgotPassword: async (email) => { await auth.forgotPassword(email.trim()); },
+      changePassword: async (current, next) => {
+        await api.auth.changePassword(current, next);
+        if (!pair) return;
+        try {
+          const p = await auth.login(pair.user.email, next);
+          await apply(sameContext(p.context, pair.context) ? p : await auth.switchContext(p.accessToken, pair.context.mode, pair.context.tenantId ?? undefined));
+        } catch { await refreshStore.clear(); await apply(null); } // a senha já mudou: só falta entrar de novo com ela
+      },
       joinCompany: async (code) => {
         const p = await api.auth.joinCompany(code.trim().toUpperCase());
         onReset();

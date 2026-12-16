@@ -46,6 +46,7 @@ function authApi(baseUrl, f = fetch) {
         switchContext: (accessToken, mode, tenantId) => send(f, u('/auth/switch-context'), 'POST', { mode, ...(tenantId ? { tenantId } : {}) }, accessToken),
         forgotPassword: (email) => send(f, u('/auth/password/forgot'), 'POST', { email }, null),
         resetPassword: (b) => send(f, u('/auth/password/reset'), 'POST', b, null),
+        joinCompany: (accessToken, code) => send(f, u('/auth/join-company'), 'POST', { code }, accessToken),
     };
 }
 /** Cliente tipado da API, com renovação automática do token (uma renovação por vez). */

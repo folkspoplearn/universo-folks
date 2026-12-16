@@ -2,14 +2,12 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DAILY_GOALS, PROFILE_LABEL, contextTitle, errorMessage, isStudyContext, profileOf, sameContext, type Preferences } from '@folks/shared';
+import { DAILY_GOALS, PROFILE_LABEL, contextTitle, errorMessage, isStudyContext, newPasswordProblem, profileOf, sameContext, type Preferences } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Astronaut } from '@/components/space/astronaut';
 import { Chip, Field, LinkRow, PasswordField, SwitchRow } from '@/components/fields';
 import { openLegal } from '@/lib/legal';
 import { Button, Card, Screen, Text } from '@/components/ui';
-
-const PASSWORD_OK = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 /** Ajustes do protótipo: perfil, experiência, empresa, trocar perfil e conta. */
 export default function Ajustes() {
@@ -167,20 +165,20 @@ function JoinCompany({ onJoin }: { onJoin: (code: string) => Promise<void> }) {
 }
 
 function ChangePassword() {
-  const { api } = useSession();
+  const { changePassword } = useSession();
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const save = useMutation({
-    mutationFn: () => api.auth.changePassword(cur, next),
-    onSuccess: () => { setMsg({ ok: true, text: 'Senha alterada.' }); setCur(''); setNext(''); setAgain(''); },
+    mutationFn: () => changePassword(cur, next),
+    onSuccess: () => { setMsg({ ok: true, text: 'Senha alterada. Os outros aparelhos foram desconectados.' }); setCur(''); setNext(''); setAgain(''); },
     onError: (e) => setMsg({ ok: false, text: errorMessage(e) }),
   });
   function submit() {
-    if (!PASSWORD_OK.test(next)) return setMsg({ ok: false, text: 'A nova senha precisa ter pelo menos 8 caracteres, com letras e números.' });
-    if (next !== again) return setMsg({ ok: false, text: 'As duas senhas novas não são iguais.' });
+    const p = newPasswordProblem(next, again);
+    if (p) return setMsg({ ok: false, text: p });
     save.mutate();
   }
   return (

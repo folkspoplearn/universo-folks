@@ -4,6 +4,7 @@ export * from './errors';
 export * from './types';
 export * from './api';
 export * from './account';
+export * from './account-form';
 export * from './sound';
 export * from './pitch';
 export * from './ear-training';

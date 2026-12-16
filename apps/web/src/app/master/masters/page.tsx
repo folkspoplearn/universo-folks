@@ -6,6 +6,7 @@ import { fmt, type Page } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Button, ErrorBox, Loading, PageTitle } from '@/components/ui';
 import { DataTable, Modal, StatusPill, TextInput, useAction, useConfirm } from '@/components/admin';
+import { PasswordInput } from '@/components/password-input';
 
 interface MasterRow { id: string; name: string; email: string; status: string; lastLoginAt?: string | null; createdAt: string }
 
@@ -36,7 +37,7 @@ export default function MastersPage() {
         <div className="flex flex-col gap-4">
           <TextInput label="Nome" required autoFocus value={f.name} onChange={(v) => setF({ ...f, name: v })} />
           <TextInput label="E-mail" type="email" required value={f.email} onChange={(v) => setF({ ...f, email: v })} />
-          <TextInput label="Senha inicial" type="password" value={f.password} onChange={(v) => setF({ ...f, password: v })} hint="Obrigatória para quem ainda não tem conta (mín. 8, com letra e número). Peça para trocar no primeiro acesso." />
+          <PasswordInput label="Senha inicial" autoComplete="new-password" value={f.password} onChange={(v) => setF({ ...f, password: v })} hint="Obrigatória para quem ainda não tem conta (mín. 8, com letra e número). Peça para trocar no primeiro acesso." />
         </div>
       </Modal>
       {node}

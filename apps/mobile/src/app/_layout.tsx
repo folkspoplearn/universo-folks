@@ -45,6 +45,7 @@ function RootNavigator() {
       <Stack.Protected guard={!authed}>
         <Stack.Screen name="entrar" />
         <Stack.Screen name="cadastro" />
+        <Stack.Screen name="esqueci-senha" />
       </Stack.Protected>
     </Stack>
   );

@@ -8,6 +8,8 @@ import type { LessonVideo, VideoProgressResult } from './video';
 import type { Narration } from './narration';
 import type { CheckoutResult, Entitlements, Hangar, MyCompany, MySubscription, Preferences, Progress, PublicTier, SubscriptionRefresh } from './account';
 
+export interface RegisterInput { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }
+
 type Fetch = typeof fetch;
 
 type Body = unknown;
@@ -43,12 +45,13 @@ export function authApi(baseUrl: string, f: Fetch = fetch) {
   const u = (p: string) => `${baseUrl.replace(/\/$/, '')}${p}`;
   return {
     login: (email: string, password: string) => send<TokenPair>(f, u('/auth/login'), 'POST', { email, password }, null),
-    register: (b: { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }) => send<TokenPair>(f, u('/auth/register'), 'POST', b, null),
+    register: (b: RegisterInput) => send<TokenPair>(f, u('/auth/register'), 'POST', b, null),
     refresh: (refreshToken: string) => send<TokenPair>(f, u('/auth/refresh'), 'POST', { refreshToken }, null),
     logout: (refreshToken: string) => send<{ ok: true }>(f, u('/auth/logout'), 'POST', { refreshToken }, null),
     switchContext: (accessToken: string, mode: ContextMode, tenantId?: string) => send<TokenPair>(f, u('/auth/switch-context'), 'POST', { mode, ...(tenantId ? { tenantId } : {}) }, accessToken),
     forgotPassword: (email: string) => send<{ ok: true }>(f, u('/auth/password/forgot'), 'POST', { email }, null),
-    resetPassword: (b: { token: string; password: string; displayName?: string; birthDate?: string }) => send<TokenPair | { ok: true }>(f, u('/auth/password/reset'), 'POST', b, null),
+    resetPassword: (b: { token: string; password: string; displayName?: string; birthDate?: string }) => send<TokenPair>(f, u('/auth/password/reset'), 'POST', b, null),
+    joinCompany: (accessToken: string, code: string) => send<TokenPair>(f, u('/auth/join-company'), 'POST', { code }, accessToken),
   };
 }
 
