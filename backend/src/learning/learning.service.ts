@@ -30,6 +30,13 @@ export interface GeneratedResult {
 type LessonWithUnit = Lesson & { unit: { courseId: string; accessTier: AccessTier | null } };
 
 const FAST_ANSWER_MS = 10_000;
+/** folga do envio depois do fim do tempo (rede lenta) */
+const EXAM_GRACE_MS = 120_000;
+/**
+ * Questões que entram na prova. Simulador fica de fora: o acerto é informado pelo aparelho (selfReported),
+ * e certificado não pode depender disso.
+ */
+const EXAM_QUESTIONS = { type: { not: 'SIMULATOR' as const } };
 
 const lessonKind = (l: Pick<Lesson, 'type' | 'isReview'>): ActivityKind =>
   l.type === 'LESSON' || l.type === 'VIDEO' ? 'LESSON' : l.type === 'INTERACTIVE' ? 'INTERACTIVE' : l.isReview ? 'REVIEW' : 'PRACTICE';
@@ -72,7 +79,7 @@ export class LearningService {
             },
           },
         },
-        exam: { select: { id: true, title: true, timeLimitMinutes: true, passingScore: true, questionCount: true, questionSource: true, generators: true, _count: { select: { questions: true } } } },
+        exam: { select: { id: true, title: true, timeLimitMinutes: true, passingScore: true, questionCount: true, questionSource: true, generators: true, _count: { select: { questions: { where: EXAM_QUESTIONS } } } } },
       },
     });
     if (!course) throw new NotFoundException('Curso não encontrado');
@@ -160,7 +167,7 @@ export class LearningService {
             timeLimitMinutes: course.exam.timeLimitMinutes,
             questionSource: course.exam.questionSource,
             generators: course.exam.generators,
-            questionCount: course.exam.questionCount ?? course.exam._count.questions,
+            questionCount: course.exam.questionSource === 'BANK' ? Math.min(course.exam.questionCount ?? Infinity, course.exam._count.questions) : course.exam.questionCount ?? 10,
             state: (examInfo!.passed ? 'COMPLETED' : allLessonsDone && !access.locked && !examPremiumLocked ? 'AVAILABLE' : 'LOCKED') as StepState,
             lockReason: examPremiumLocked ? 'PREMIUM_REQUIRED' : undefined,
             ...examInfo,
@@ -444,6 +451,10 @@ export class LearningService {
     if (trail.exam?.lockReason === 'PREMIUM_REQUIRED') throw new ForbiddenException({ message: 'O desafio final faz parte do Premium', reason: 'PREMIUM_REQUIRED' });
     if (trail.completedLessons < trail.totalLessons) throw new ForbiddenException('Conclua todas as etapas da trilha para liberar a certificação');
 
+    // tempo esgotado sem enviar conta como tentativa (senão deixar vencer daria tentativas sem limite)
+    const expired = await this.prisma.examAttempt.findMany({ where: { userId: user.id, examId: exam.id, submittedAt: null, expiresAt: { lte: new Date(Date.now() - EXAM_GRACE_MS) } }, select: { id: true, expiresAt: true } });
+    for (const e of expired) await this.prisma.examAttempt.updateMany({ where: { id: e.id, submittedAt: null }, data: { submittedAt: e.expiresAt, scorePct: 0, passed: false } });
+
     const open = await this.prisma.examAttempt.findFirst({
       where: { userId: user.id, examId: exam.id, submittedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     });
@@ -457,7 +468,7 @@ export class LearningService {
     if (!attempt) {
       let ids: string[] = [];
       if (exam.questionSource === 'BANK') {
-        const all = await this.prisma.question.findMany({ where: { examId: exam.id }, select: { id: true }, orderBy: { sortOrder: 'asc' } });
+        const all = await this.prisma.question.findMany({ where: { examId: exam.id, ...EXAM_QUESTIONS }, select: { id: true }, orderBy: { sortOrder: 'asc' } });
         if (!all.length) throw new BadRequestException('Certificação sem questões cadastradas');
         ids = all.map((q) => q.id);
         if (exam.shuffle) ids = shuffle(ids);
@@ -474,7 +485,7 @@ export class LearningService {
         },
       });
     }
-    const base = { attemptId: attempt.id, title: exam.title, instructions: exam.instructions, passingScore: attempt.passingScoreApplied, expiresAt: attempt.expiresAt };
+    const base = { attemptId: attempt.id, title: exam.title, instructions: exam.instructions, passingScore: attempt.passingScoreApplied, expiresAt: attempt.expiresAt, /** hora do servidor: o relógio do aparelho pode estar errado */ serverTime: new Date() };
     if (exam.questionSource === 'GENERATED') {
       const count = exam.questionCount ?? 10;
       return { ...base, questionSource: 'GENERATED', generators: exam.generators, questionCount: count, minCorrect: Math.ceil((count * attempt.passingScoreApplied) / 100) };
@@ -497,7 +508,7 @@ export class LearningService {
     const attempt = await this.prisma.examAttempt.findFirst({ where: { id: attemptId, userId: user.id }, include: { exam: true } });
     if (!attempt) throw new NotFoundException('Tentativa não encontrada');
     if (attempt.submittedAt) throw new BadRequestException('Tentativa já enviada');
-    if (attempt.expiresAt && attempt.expiresAt.getTime() + 120_000 < Date.now()) {
+    if (attempt.expiresAt && attempt.expiresAt.getTime() + EXAM_GRACE_MS < Date.now()) {
       await this.prisma.examAttempt.update({ where: { id: attemptId }, data: { submittedAt: new Date(), scorePct: 0, passed: false } });
       throw new BadRequestException('Tempo da prova esgotado');
     }
@@ -517,10 +528,12 @@ export class LearningService {
       ({ correct, total, scorePct } = graded);
     }
     const passed = scorePct >= attempt.passingScoreApplied;
-    await this.prisma.examAttempt.update({
-      where: { id: attemptId },
+    // só o primeiro envio vale (dois cliques, duas abas)
+    const saved = await this.prisma.examAttempt.updateMany({
+      where: { id: attemptId, submittedAt: null },
       data: { submittedAt: new Date(), answers: (body.answers ?? { correct, total }) as unknown as Prisma.InputJsonValue, scorePct, passed },
     });
+    if (!saved.count) throw new BadRequestException('Tentativa já enviada');
 
     const courseId = attempt.exam.courseId;
     const xpExam = passed ? Math.max(body.xp ?? 0, await this.settings.get('xp_exam_passed')) : 0;

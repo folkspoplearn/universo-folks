@@ -155,9 +155,15 @@ export interface TrailExam {
   state: StepState;
   passed: boolean;
   bestScorePct?: number | null;
-  attemptsLeft: number;
+  /** null = sem limite */
+  attemptsLeft: number | null;
   canAttempt: boolean;
+  /** quando a próxima tentativa libera (tentativas esgotadas) */
+  nextAttemptAt?: string | null;
   passingScore: number;
+  timeLimitMinutes?: number | null;
+  /** GENERATED = gerada no aparelho (ainda sem tela) */
+  questionSource?: 'BANK' | 'GENERATED';
   lockReason?: string;
 }
 

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import type { TrailLesson } from '@folks/shared';
+import { fmt, type Trail, type TrailLesson } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Card, ErrorBox, Loading, PageTitle, Progress, cx } from '@/components/ui';
 
@@ -41,20 +41,34 @@ export default function CursoPage() {
             </div>
           </section>
         ))}
-        {t.exam && (
-          <Card className="border-purple/40">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-extrabold">🏆 {t.exam.title}</h2>
-                <p className="text-sm text-muted">{t.exam.questionCount} questões · nota mínima {t.exam.passingScore}%{t.exam.passed ? ' · aprovado ✓' : ''}</p>
-              </div>
-              <span className="text-sm text-dim">{t.exam.state === 'LOCKED' ? (t.exam.lockReason === 'PREMIUM_REQUIRED' ? `🔒 ${t.requiredPlan ?? 'Premium'}` : 'Conclua a trilha') : 'Em breve'}</span>
-            </div>
-          </Card>
-        )}
+        {t.exam && <ExamCard t={t} />}
       </div>
     </>
   );
+}
+
+function ExamCard({ t }: { t: Trail }) {
+  const e = t.exam!;
+  const locked = e.state === 'LOCKED' && !e.passed;
+  const status = e.passed ? `Aprovado com ${e.bestScorePct}%`
+    : locked ? (e.lockReason === 'PREMIUM_REQUIRED' ? `🔒 ${t.requiredPlan ?? 'Premium'}` : '🔒 Conclua a trilha')
+      : e.questionSource === 'GENERATED' ? 'Em breve'
+        : !e.canAttempt ? (e.nextAttemptAt ? `Nova tentativa em ${fmt.dateTime(e.nextAttemptAt)}` : 'Sem tentativas no momento')
+          : e.bestScorePct != null ? `Sua melhor nota: ${e.bestScorePct}%` : 'Liberada';
+  const open = e.passed || (!locked && e.questionSource !== 'GENERATED');
+  const card = (
+    <Card className={cx('border-purple/40', open && 'transition hover:border-amber/60')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-extrabold">🏆 {e.title}</h2>
+          <p className="text-sm text-muted">{e.questionCount} questões · nota mínima {e.passingScore}%{t.course.hasCertificate ? ' · vale certificado' : ''}</p>
+          <p className={cx('mt-1 text-sm font-bold', e.passed ? 'text-green' : 'text-dim')}>{status}</p>
+        </div>
+        {open && <span className="rounded-2xl bg-amber px-5 py-3 text-sm font-extrabold text-on-amber">{e.passed ? (t.course.hasCertificate ? 'Ver certificado' : 'Ver resultado') : e.canAttempt ? 'Fazer a prova' : 'Ver detalhes'}</span>}
+      </div>
+    </Card>
+  );
+  return open ? <Link href={`/estudar/curso/${t.course.id}/prova`}>{card}</Link> : card;
 }
 
 function Step({ l, locked, color, current }: { l: TrailLesson; locked: boolean; color: string; current: boolean }) {

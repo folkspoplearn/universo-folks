@@ -37,6 +37,7 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
   const [result, setResult] = useState<Result | null>(null);
   const started = useRef(0);
   useEffect(() => { started.current = Date.now(); }, [i]);
+  useEffect(() => { window.scrollTo(0, 0); }, [i, result]);
 
   const q = questions[i];
   const a = answers[q?.id];
@@ -111,7 +112,7 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
 
 /** Áudio da questão falado pela voz do navegador (TTS). */
 /** Som da questão: voz do navegador (TTS), notas sintetizadas (mesmo motor do app) ou arquivo de áudio. */
-function SoundButton({ spec }: { spec: SoundSpec | null }) {
+export function SoundButton({ spec }: { spec: SoundSpec | null }) {
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { audio.current?.pause(); if (typeof window !== 'undefined') window.speechSynthesis?.cancel(); }, []);
   if (!spec) return null;
@@ -138,7 +139,7 @@ function SoundButton({ spec }: { spec: SoundSpec | null }) {
 
 const chip = (on: boolean) => cx('rounded-2xl border px-4 py-3 text-left font-bold transition', on ? 'border-amber bg-amber/15 text-ink' : 'border-line bg-bg-2 text-muted hover:border-amber/50');
 
-function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | undefined; set: (d: Draft) => void }) {
+export function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | undefined; set: (d: Draft) => void }) {
   switch (q.type) {
     case 'SINGLE_CHOICE':
     case 'TRUE_FALSE':

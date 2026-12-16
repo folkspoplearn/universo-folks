@@ -149,11 +149,13 @@ export class CertificatesService {
       tenantName: d.tenantName ? `· ${esc(d.tenantName)}` : '',
       scorePct: esc(d.scorePct ?? c.scorePct ?? ''),
       courseList: Array.isArray(d.courses) ? `<ul>${d.courses.map((t: string) => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
-      issuedAt: c.issuedAt.toLocaleDateString('pt-BR'),
+      issuedAt: c.issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
       code: esc(c.code),
-      verifyUrl: esc(`${this.config.get('APP_URL', '')}/api/certificates/verify/${c.code}`),
+      // página pública de validação na web (PUBLIC_APP_URL)
+      verifyUrl: esc(`${String(this.config.get('PUBLIC_APP_URL') ?? this.config.get('APP_URL', '')).replace(/\/$/, '')}/certificado/${c.code}`),
     };
-    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
+    // sem isto o navegador imprime sem o fundo, e o texto claro some no PDF
+    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '').replace(/<\/head>/i, '<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head>');
   }
 
   async revoke(code: string) {

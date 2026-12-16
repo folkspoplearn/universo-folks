@@ -11,8 +11,9 @@ const MAX = 96;
  * navegador não existe e o react-native-web não implementa o RefreshControl.
  * Só age com o dedo (touch), com a lista no topo e puxando para baixo.
  */
-export function RefreshableScroll({ children, onRefresh, contentContainerStyle }: { children: React.ReactNode; onRefresh?: () => Promise<unknown>; contentContainerStyle?: object }) {
-  const ref = useRef<ScrollViewInstance>(null);
+export function RefreshableScroll({ children, onRefresh, contentContainerStyle, scrollRef }: { scrollRef?: React.RefObject<ScrollViewInstance | null>; children: React.ReactNode; onRefresh?: () => Promise<unknown>; contentContainerStyle?: object }) {
+  const own = useRef<ScrollViewInstance>(null);
+  const ref = scrollRef ?? own;
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -76,7 +77,7 @@ export function RefreshableScroll({ children, onRefresh, contentContainerStyle }
       node.removeEventListener('touchend', end);
       node.removeEventListener('touchcancel', end);
     };
-  }, [enabled]);
+  }, [enabled, ref]);
 
   const ready = pull >= TRIGGER;
   return (

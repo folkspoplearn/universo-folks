@@ -49,6 +49,7 @@ __exportStar(require("./pitch"), exports);
 __exportStar(require("./ear-training"), exports);
 __exportStar(require("./questions"), exports);
 __exportStar(require("./video"), exports);
+__exportStar(require("./exam"), exports);
 __exportStar(require("./narration"), exports);
 __exportStar(require("./visual"), exports);
 __exportStar(require("./sheet"), exports);

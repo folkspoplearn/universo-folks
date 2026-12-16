@@ -4,7 +4,7 @@ import { QUESTION_TYPE_LABEL, colors, errorMessage, isAnswered, micChallengeOf, 
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
 import { NarrationButton } from './sound/narration-button';
 import { useSession } from '@/lib/session';
-import { Button, Card, Progress, Text, s as ui } from './ui';
+import { Button, Card, Progress, Text, s as ui, useScrollTop } from './ui';
 import { QuestionVisual } from './question-visual';
 import { QuestionScene, SceneOutcome } from './scene';
 import type { AstroLook } from './space/astro-art';
@@ -33,6 +33,8 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
   const [result, setResult] = useState<Result | null>(null);
   const started = useRef(0);
   useEffect(() => { started.current = Date.now(); }, [i]);
+
+  useScrollTop(result ? 'resultado' : i);
 
   const q = questions[i];
   const a = answers[q?.id];
@@ -116,7 +118,7 @@ function Chip({ label, on, onPress, disabled, prefix }: { label: string; on?: bo
   );
 }
 
-function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | undefined; set: (d: Draft) => void }) {
+export function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | undefined; set: (d: Draft) => void }) {
   switch (q.type) {
     case 'SINGLE_CHOICE':
     case 'TRUE_FALSE':

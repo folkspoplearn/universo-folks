@@ -95,6 +95,10 @@ export default function Ajustes() {
         <LinkRow label="Sair da conta" onPress={logout} />
       </Section>
 
+      <Section title="Conquistas">
+        <LinkRow label="Meus certificados" sub="Ver, baixar em PDF e compartilhar." onPress={() => router.push('/certificados')} />
+      </Section>
+
       <Section title="Privacidade e termos">
         <LinkRow label="Ajuda e suporte" onPress={() => openLegal('support')} />
         <LinkRow label="Termos de Uso" onPress={() => openLegal('terms')} />

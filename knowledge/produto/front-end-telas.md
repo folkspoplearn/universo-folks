@@ -11,6 +11,11 @@
   - `/nova-senha?token=` e `/convite?token=`: abertas pelos e-mails da API; criam a senha e já entram. Sem `RESEND_API_KEY` na API, **nenhum e-mail sai**.
   - `/cadastro`: conta grátis, com as mesmas regras do app (idade, aceite, responsável, código da empresa).
   - `/conta` ("Minha conta e senha" no menu do usuário, todos os perfis): nome, trocar senha, entrar na empresa pelo código, sair e excluir.
+- **Prova e certificado (web e app, 2026-12-16):**
+  - Prova: `/estudar/curso/<id>/prova` na web e `/prova/<id>` no app. Regras antes de começar, uma questão por vez com Anterior/Pular, revisão antes de enviar, cronômetro pela hora do servidor e resultado. Na web, recarregar a página não perde as respostas (ficam na aba).
+  - Meus certificados: `/estudar/certificados` na web e `/certificados` no app (Ajustes › Conquistas). Ver, PDF em A4 paisagem e link público de validação.
+  - Prova gerada no aparelho (`GENERATED`) ainda não tem tela: aparece como "Em breve".
+  - Teste: `backend/test/e2e/prova-e-certificado.mjs`.
 - **Todo campo de senha tem o botão de mostrar/ocultar:** `PasswordInput` na web e `PasswordField` no app. Não usar `<input type="password">` direto.
 - Trocar a senha encerra todas as sessões na API; a web e o app entram de novo sozinhos, no mesmo perfil.
 - Teste: `backend/test/e2e/conta-na-web.mjs`.

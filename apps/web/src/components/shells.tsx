@@ -67,6 +67,7 @@ export function StudyShell({ children }: { children: React.ReactNode }) {
   const nav: NavItem[] = [
     { href: '/estudar', label: 'Início', icon: '🏠', exact: true },
     { href: '/estudar/planetas', label: 'Cursos', icon: '🪐' },
+    { href: '/estudar/certificados', label: 'Certificados', icon: '🏆' },
     // aluno individual (B2C) assina pelo Asaas; colaborador tem o acesso da empresa
     ...(context?.mode === 'B2C' ? [{ href: '/estudar/premium', label: 'Premium', icon: '👑' }] : []),
   ];

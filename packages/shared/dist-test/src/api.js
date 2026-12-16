@@ -149,6 +149,18 @@ function createApiClient(o) {
             practiceResult: (lessonId, b) => post(`/learning/lessons/${lessonId}/practice-result`, b),
             submitPractice: (lessonId, answers) => post(`/learning/lessons/${lessonId}/practice`, { answers }),
         },
+        exams: {
+            /** começa a prova ou retoma a que está aberta */
+            start: (courseId) => post(`/learning/courses/${courseId}/exam/start`),
+            submit: (attemptId, answers) => post(`/learning/exam-attempts/${attemptId}/submit`, { answers }),
+        },
+        certificates: {
+            mine: () => get('/me/certificates'),
+            /** aprovado no plano grátis que depois virou Premium resgata o certificado */
+            claim: (courseId) => post(`/me/certificates/claim/${courseId}`),
+            html: async (code) => (await download(`/certificates/${encodeURIComponent(code)}/html`)).text(),
+            verify: (code) => get(`/certificates/verify/${encodeURIComponent(code)}`),
+        },
         dashboards: {
             master: (q = {}) => get(`/dashboards/master${qs(q)}`),
             company: (tenantId, q = {}) => get(`/dashboards/companies/${tenantId}${qs(q)}`),

@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type PressableProps, type TextProps, type ViewProps } from 'react-native';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type PressableProps, type ScrollViewInstance, type TextProps, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { badgeColor, badgeLabel, colors, errorMessage, radius } from '@folks/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,8 +19,16 @@ export function Text({ style, tone = 'ink', weight = 'medium', size = 15, ...p }
  * Tela com o fundo escuro do protótipo. Com rolagem, tem "puxe para atualizar": recarrega os dados
  * da tela e, no PWA, confere se saiu versão nova do app. refresh={false} desliga (login, player da etapa).
  */
+const ScrollRef = createContext<React.RefObject<ScrollViewInstance | null> | null>(null);
+/** Volta a tela ao topo quando `key` muda (ex.: próxima questão da prova). */
+export function useScrollTop(key: unknown) {
+  const ref = useContext(ScrollRef);
+  useEffect(() => { ref?.current?.scrollTo({ y: 0, animated: false }); }, [ref, key]);
+}
+
 export function Screen({ children, scroll = true, padded = true, refresh = true }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; refresh?: boolean }) {
   const qc = useQueryClient();
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const inner = <View style={padded ? s.padded : undefined}>{children}</View>;
   const onRefresh = async () => {
     if (await checkAppUpdate()) return; // versão nova: a página recarrega
@@ -28,7 +37,7 @@ export function Screen({ children, scroll = true, padded = true, refresh = true 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <SpaceBackground />
-      {scroll ? <RefreshableScroll onRefresh={refresh ? onRefresh : undefined} contentContainerStyle={{ paddingBottom: 32 }}>{inner}</RefreshableScroll> : inner}
+      {scroll ? <ScrollRef.Provider value={scrollRef}><RefreshableScroll scrollRef={scrollRef} onRefresh={refresh ? onRefresh : undefined} contentContainerStyle={{ paddingBottom: 32 }}>{inner}</RefreshableScroll></ScrollRef.Provider> : inner}
     </SafeAreaView>
   );
 }

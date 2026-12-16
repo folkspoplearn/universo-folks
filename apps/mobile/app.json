@@ -52,7 +52,8 @@
           "microphonePermission": "O Universo Folks usa o microfone para ouvir a nota que você toca ou canta nas práticas de música. O som não é gravado."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

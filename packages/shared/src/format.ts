@@ -16,6 +16,9 @@ export const dateOnly = (iso: string | null | undefined) =>
 export const dayToIso = (day: string) => (day ? new Date(`${day}T00:00:00.000Z`).toISOString() : undefined);
 export const shortDate = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(iso)).replace('.', '') : '—';
+/** "17/12/2026 às 14:30" */
+export const dateTime = (iso: string | null | undefined) =>
+  iso ? `${date(iso)} às ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso))}` : '—';
 /** "há 3 dias", "hoje" */
 export function relativeDays(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return 'nunca';

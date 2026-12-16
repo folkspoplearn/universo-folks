@@ -10,6 +10,7 @@ export * from './pitch';
 export * from './ear-training';
 export * from './questions';
 export * from './video';
+export * from './exam';
 export * from './narration';
 export * from './visual';
 export * from './sheet';

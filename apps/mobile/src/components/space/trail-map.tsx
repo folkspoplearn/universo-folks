@@ -52,7 +52,7 @@ export function TrailMap({ trail }: { trail: Trail }) {
           </View>
         );
       })}
-      {trail.exam && <ExamNode exam={trail.exam} x={OFF[k % OFF.length]} col={base} />}
+      {trail.exam && <ExamNode exam={trail.exam} courseId={trail.course.id} x={OFF[k % OFF.length]} col={base} />}
     </View>
   );
 }
@@ -190,14 +190,18 @@ function Sticker({ icon, color, side, top, delay }: { icon: string; color: strin
   );
 }
 
-function ExamNode({ exam, x, col }: { exam: NonNullable<Trail['exam']>; x: number; col: string }) {
+function ExamNode({ exam, courseId, x, col }: { exam: NonNullable<Trail['exam']>; courseId: string; x: number; col: string }) {
   const done = exam.passed;
   const st: NodeState = done ? 'done' : exam.state === 'LOCKED' ? 'lock' : 'open';
+  const soon = exam.questionSource === 'GENERATED' && !done; // prova gerada no aparelho: ainda sem tela
+  const open = !soon && st !== 'lock';
   return (
-    <View style={{ alignItems: 'center', gap: 7, paddingTop: 8, transform: [{ translateX: x }] }} accessible accessibilityLabel={`Desafio final: ${exam.title}${done ? ' (aprovado)' : st === 'lock' ? ' (bloqueado)' : ''}`}>
-      <NodeButton icon={done ? 'check' : st === 'lock' ? 'lock' : 'trophy'} st={st} col={col} />
+    <Pressable disabled={!open} onPress={() => router.push(`/prova/${courseId}`)} accessibilityRole="button" accessibilityState={{ disabled: !open }}
+      accessibilityLabel={`Prova final: ${exam.title}${done ? ' (aprovado)' : st === 'lock' ? ' (bloqueada)' : ''}`}
+      style={{ alignItems: 'center', gap: 7, paddingTop: 8, transform: [{ translateX: x }] }}>
+      <View pointerEvents="none"><NodeButton icon={done ? 'check' : st === 'lock' ? 'lock' : 'trophy'} st={st} col={col} /></View>
       <Text weight="bold" size={13} style={{ color: done ? '#ffdc85' : colors.dim, textAlign: 'center', maxWidth: 170 }}>{exam.title}</Text>
-      {st === 'open' && <Text tone="dim" size={11}>Desafio final em breve no app</Text>}
-    </View>
+      {soon && st === 'open' ? <Text tone="dim" size={11}>Desafio final em breve no app</Text> : open && <Text tone="amber" weight="bold" size={12}>{done ? 'Ver resultado' : 'Fazer a prova'}</Text>}
+    </Pressable>
   );
 }

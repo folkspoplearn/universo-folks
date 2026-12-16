@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.firstName = exports.shortDate = exports.dayToIso = exports.dateOnly = exports.date = exports.money = exports.pct = exports.num = void 0;
+exports.firstName = exports.dateTime = exports.shortDate = exports.dayToIso = exports.dateOnly = exports.date = exports.money = exports.pct = exports.num = void 0;
 exports.relativeDays = relativeDays;
 exports.greeting = greeting;
 /** Formatação em pt-BR (o produto é brasileiro; fuso de São Paulo). */
@@ -24,6 +24,9 @@ const dayToIso = (day) => (day ? new Date(`${day}T00:00:00.000Z`).toISOString() 
 exports.dayToIso = dayToIso;
 const shortDate = (iso) => iso ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(iso)).replace('.', '') : '—';
 exports.shortDate = shortDate;
+/** "17/12/2026 às 14:30" */
+const dateTime = (iso) => iso ? `${(0, exports.date)(iso)} às ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(iso))}` : '—';
+exports.dateTime = dateTime;
 /** "há 3 dias", "hoje" */
 function relativeDays(iso, now = new Date()) {
     if (!iso)

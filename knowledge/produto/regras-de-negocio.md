@@ -31,6 +31,10 @@
 - Concluiu todos os cursos certificáveis do planeta: recebe o **certificado do planeta**, com o nome de todos os cursos.
 - Curso sem certificado pode dar uma **insígnia** ao ser concluído (ex.: "Tabuada na Cabeça").
 - Todo certificado tem código público de verificação, e os templates são editáveis pelo MASTER.
+- **Simulador não entra na prova (2026-12-16):** o acerto de questão `SIMULATOR` é informado pelo aparelho, então ela fica fora do sorteio e da contagem até o servidor conseguir corrigi-la.
+- **Tempo esgotado sem enviar conta como tentativa** (nota 0). Começar de novo com a prova aberta retoma a mesma tentativa.
+- O resultado da prova mostra nota, acertos e tentativas, **nunca** quais questões estavam certas.
+- **Validação pública:** `/certificado/<código>` na web (o link sai impresso no certificado). Mostra nome, curso, empresa e data, ou que foi cancelado.
 
 ## 4. Plano grátis × Premium × empresa
 | | Grátis (B2C) | Premium (B2C) | Empresa (B2B) |

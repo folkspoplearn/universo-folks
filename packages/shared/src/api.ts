@@ -6,6 +6,7 @@ import type {
 import type { AnswerPayload, PublicQuestion } from './questions';
 import type { LessonVideo, VideoProgressResult } from './video';
 import type { Narration } from './narration';
+import type { Certificate, CertificateCheck, ExamResult, ExamSession, IssuedCertificates } from './exam';
 import type { CheckoutResult, Entitlements, Hangar, MyCompany, MySubscription, Preferences, Progress, PublicTier, SubscriptionRefresh } from './account';
 
 export interface RegisterInput { name: string; email: string; password: string; birthDate: string; companyCode?: string; acceptedTermsVersion?: string; acceptedPrivacyVersion?: string; guardianConsent?: boolean }
@@ -160,6 +161,18 @@ export function createApiClient(o: ApiClientOptions) {
       /** prática GERADA no aparelho (treino de ouvido, microfone): o app corrige e informa acertos/total */
       practiceResult: (lessonId: string, b: { correct: number; total: number }) => post<{ passed: boolean; passingPct: number; correct: number; total: number; scorePct: number; xpEarned: number; completion: { next?: { lessonId?: string } | null; alreadyCompleted?: boolean } | null }>(`/learning/lessons/${lessonId}/practice-result`, b),
       submitPractice: (lessonId: string, answers: AnswerPayload[]) => post<{ result?: { correct: number; total: number; scorePct: number; xpEarned: number; items: Array<Record<string, unknown>> }; [k: string]: unknown }>(`/learning/lessons/${lessonId}/practice`, { answers }),
+    },
+    exams: {
+      /** começa a prova ou retoma a que está aberta */
+      start: (courseId: string) => post<ExamSession>(`/learning/courses/${courseId}/exam/start`),
+      submit: (attemptId: string, answers: AnswerPayload[]) => post<ExamResult>(`/learning/exam-attempts/${attemptId}/submit`, { answers }),
+    },
+    certificates: {
+      mine: () => get<Certificate[]>('/me/certificates'),
+      /** aprovado no plano grátis que depois virou Premium resgata o certificado */
+      claim: (courseId: string) => post<IssuedCertificates>(`/me/certificates/claim/${courseId}`),
+      html: async (code: string) => (await download(`/certificates/${encodeURIComponent(code)}/html`)).text(),
+      verify: (code: string) => get<CertificateCheck>(`/certificates/verify/${encodeURIComponent(code)}`),
     },
     dashboards: {
       master: (q: { from?: string; to?: string } = {}) => get<MasterDashboard>(`/dashboards/master${qs(q)}`),
