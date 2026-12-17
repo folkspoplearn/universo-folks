@@ -40,7 +40,7 @@ export const KNOWN_METHODOLOGIES = [
 ];
 /** Widgets interativos das telas de aula que o app já sabe exibir. */
 /** Mantenha igual a ACTIVITY_TYPES (packages/shared/src/activity.ts): é o que a web e o app desenham. */
-export const KNOWN_WIDGETS = ['SORTG', 'SLOTS', 'POSE', 'PALCO', 'LIGA', 'LACUNA', 'CRM', 'ETICA4', 'MEDIDOR', 'BAT', 'KPI', 'CHAT', 'ORDEM', 'TAPW', 'FLIP', 'STEPS', 'RESP', 'REFLECT', 'KANBAN', 'XL'];
+export const KNOWN_WIDGETS = ['SORTG', 'SLOTS', 'POSE', 'PALCO', 'LIGA', 'LACUNA', 'CRM', 'ETICA4', 'MEDIDOR', 'BAT', 'KPI', 'CHAT', 'ORDEM', 'TAPW', 'FLIP', 'STEPS', 'RESP', 'REFLECT', 'KANBAN', 'XL', 'KTAP', 'KSORT', 'KPAR', 'KLINE'];
 
 const looseRecord = z.record(z.string(), z.unknown());
 /** imagem da questão: { kind: "SVG", svg } (ou outro kind com url) */

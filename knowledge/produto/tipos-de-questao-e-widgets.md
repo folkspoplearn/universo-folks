@@ -61,12 +61,22 @@ Formatos prontos na web e no app desde 2026-12-16. A regra fica em `packages/sha
 | `REFLECT` | Reflexão aberta. **Reflexão privada do aluno: nunca aparece para o administrador (ADM) da empresa**; o texto não é enviado nem guardado | preenche e junta |
 | `KANBAN` | Quadro com limite de tarefas em andamento | tudo em "Feito" |
 | `XL` | Planilha interativa com fórmulas, formatos, filtro, gráfico, impressão e arquivo | cumpre os passos |
+| `KTAP` (Escola) | Tocar na resposta: figura, número ou palavra, com ou sem quadro | acerta todas as rodadas |
+| `KSORT` (Escola) | Separar cada item num grupo (2 a 4 botões) | acerta todos |
+| `KLINE` (Escola) | Tocar na ordem; pode ter peça intrusa (`x`) | completa as rodadas |
+| `KPAR` (Escola) | Formar pares, começando por qualquer lado; `en: true` = esquerda em inglês | todos os pares |
 
 - **Errou:** a tela explica o motivo e deixa tentar de novo, sem limite.
 - **Pular:** a aula tem "Pular atividade", para ninguém ficar preso.
 - **Ordem das opções:** o conteúdo traz a certa primeiro; a tela embaralha, sempre do mesmo jeito.
 - **Vídeo:** o "confere rapidinho" aparece quando o vídeo termina.
-- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `SIM`, `MODES`, `PRON`, `PHRASE` e os formatos da Escola e de Música (`K*`, `F*`, `GROOVE`...).
+- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `SIM`, `MODES`, `PRON`, `PHRASE` os de Música (`F*`, `GROOVE`...) e os raros da Escola: `KVOG`, `KPICK`, `KMEM`, `KSYL`, `KSCENE`, `KSEQ`, `KCOUNT`, `KCMP`, `KADD`, `KHOT`, `KPATH`, `KDET`, `KQUAD`, `KROBO`, `KDESK`, `KCEL`, `KTELA`, `KPIX`, `KSENHA` (6% das telas da Escola, quase todas nos primeiros anos).
+
+### Figuras e quadros da Escola (2026-12-17)
+- **Figura pela chave:** opções e itens citam o desenho ("gato", "bola@.38" = menor). Os 204 desenhos vêm do protótipo do cliente e ficam em `packages/shared/src/school-art.ts`. Chave sem desenho aparece como texto.
+- **Quadro da pergunta:** o `vis` do widget e o `visual` das questões trazem HTML com as classes do protótipo (grade do robô, conta com figuras, dinheiro, gráfico, cartaz). `boardOf` (`board.ts`) transforma em caixas simples, desenhadas igual na web e no app. Vale também quando o visual vem marcado como `SVG`.
+- **Cores dos desenhos:** os SVG citam cores que no protótipo ficam soltas na página (`url(#k_R)`). `withDefs` (`svg-defs.ts`) junta as definições a cada desenho; sem isso a figura sai sem cor.
+- **Inglês no meio da frase:** `[[red]]` é falado na voz em inglês (`speechParts`) e aparece sem os colchetes na tela (`withoutMarks`).
 
 O widget `VIDEO` é a exceção: a importação o transforma em etapa de vídeo (ver importacao-de-conteudo.md).
 

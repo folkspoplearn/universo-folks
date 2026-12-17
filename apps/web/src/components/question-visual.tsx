@@ -1,4 +1,5 @@
 import { parseVisual, type PublicQuestion } from '@folks/shared';
+import { BoardView } from './board';
 
 /** Visual da questão: imagem SVG, frase com lacuna ou diálogo (o HTML do conteúdo vira dados, nunca HTML na página). */
 export function QuestionVisual({ visual }: { visual: PublicQuestion['visual'] }) {
@@ -7,6 +8,8 @@ export function QuestionVisual({ visual }: { visual: PublicQuestion['visual'] })
   switch (v.kind) {
     case 'svg':
       return <div className="mt-4 overflow-hidden rounded-2xl bg-white/5 p-2 [&_svg]:mx-auto [&_svg]:max-h-56" dangerouslySetInnerHTML={{ __html: v.svg }} />;
+    case 'board':
+      return <div className="mt-4 rounded-2xl bg-white/5 p-4"><BoardView b={v.board} /></div>;
     case 'image':
       // eslint-disable-next-line @next/next/no-img-element -- URL externa do conteúdo
       return <img src={v.url} alt="" className="mx-auto mt-4 max-h-56 rounded-2xl" />;

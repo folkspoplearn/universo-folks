@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NARRATION_LANG = void 0;
+exports.withoutMarks = exports.NARRATION_LANG = void 0;
 exports.speakable = speakable;
+exports.speechParts = speechParts;
 exports.slideSpeech = slideSpeech;
 exports.questionSpeech = questionSpeech;
 exports.feedbackSpeech = feedbackSpeech;
@@ -16,6 +17,17 @@ function speakable(text) {
         .replace(/[*`#>]+/g, '')
         .replace(/\s+/g, ' ')
         .trim();
+}
+/** Trecho em inglês no meio do texto: "Vermelho em inglês é [[red]]." (a matriz "[[2, 1], [3, 4]]" não conta). */
+const ENGLISH = /\[\[([^[\]]+)\]\]/g;
+/** O mesmo texto para mostrar na tela: os colchetes nunca aparecem. */
+const withoutMarks = (text) => (text ?? '').replace(ENGLISH, '$1');
+exports.withoutMarks = withoutMarks;
+/** Falas em sequência, cada uma na voz do seu idioma. */
+function speechParts(text) {
+    return text.split(ENGLISH)
+        .map((t, k) => ({ lang: k % 2 ? 'en-US' : exports.NARRATION_LANG, text: t.replace(/^[\s.,;:!?…]+/, '').trim() })) // a pontuação que sobra do trecho anterior não é lida
+        .filter((p) => /[\p{L}\p{N}]/u.test(p.text)); // pontuação solta entre dois trechos não vira fala
 }
 /** Tela de aula: `say` ou título + texto. */
 function slideSpeech(s) {

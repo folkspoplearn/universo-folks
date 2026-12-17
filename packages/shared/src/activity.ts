@@ -1,5 +1,7 @@
 import { CHARACTERS } from './characters';
 import { htmlToText } from './visual';
+import { boardOf, boardText, tokenOf, type Board, type Token } from './board';
+import { withoutMarks } from './narration';
 import { sheetTaskOf, type SheetTask } from './sheet-sim';
 
 /**
@@ -15,6 +17,10 @@ export interface ActivityOption {
   delta?: number;
   /** indicadores da ligação (KPI) */
   kpi?: { seconds: number; solved: boolean; score: number };
+  /** resposta em figura (Escola); `text` é o nome dela, para o leitor de tela */
+  token?: Token;
+  /** o comentário para a narração, com as marcas de inglês ([[ ]]) */
+  spoken?: string;
 }
 export interface ChoiceStep {
   /** etiqueta curta ("SEMANA 1", "Motivo") */
@@ -30,6 +36,13 @@ export interface ChoiceStep {
   options: ActivityOption[];
   /** opções fixas e curtas (grupos, sim/não): ficam lado a lado e na mesma ordem */
   inline?: boolean;
+  /** quadro da pergunta e item a separar (Escola) */
+  board?: Board;
+  item?: Token;
+  /** respostas em cartões lado a lado: figuras ou textos curtos */
+  cards?: boolean;
+  /** o que a narração fala ao abrir o passo ([[ ]] = inglês) */
+  say?: string;
   /** fecha a rodada: mostra o que foi montado e o comentário */
   result?: { label?: string; from: number; sep: string };
   after?: string;
@@ -60,6 +73,12 @@ export interface DialogActivity {
   ends: Record<Tone, { title: string; text: string }>;
 }
 export interface OrderActivity { kind: 'order'; title?: string; sentence: boolean; pieces: string[]; answer: string[]; fb?: string }
+export interface LineRound { say: string; board?: Board; answer: Token[]; pieces: Token[]; fb: string; spoken: string }
+/** Tocar na ordem, em rodadas (Escola). A peça intrusa fica em `pieces` e não em `answer`. */
+export interface LineActivity { kind: 'line'; rounds: LineRound[] }
+export interface PairsRound { title?: string; say: string; left: Token[]; right: Token[]; /** palavras da esquerda em inglês */ english: boolean; why: string; fb: string; spoken: string }
+/** Formar pares: uma de cada lado (Escola). A direita já vem embaralhada; left[k] combina com `match[k]`. */
+export interface PairsActivity { kind: 'pairs'; rounds: Array<PairsRound & { match: string[] }> }
 export interface WordsActivity { kind: 'words'; pause: boolean; nextLabel: string; rounds: Array<{ words: string[]; hit: number[]; fb: string; tip?: string }> }
 export interface FlipActivity { kind: 'flip'; labels: [string, string] | null; cards: Array<{ front: string; back: string; note?: string }> }
 export interface StepsActivity { kind: 'steps'; list: string[] }
@@ -67,7 +86,7 @@ export interface BreatheActivity { kind: 'breathe'; cycles: number; fb?: string 
 export interface ReflectActivity { kind: 'reflect'; title: string; questions: Array<{ label: string; ask: string; example: string }> }
 export interface KanbanActivity { kind: 'kanban'; wip: number; cards: Array<{ text: string; due: string; done: string }>; fb?: string }
 export interface SheetActivity { kind: 'sheet'; task: SheetTask }
-export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity;
+export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity;
 
 type Raw = Record<string, unknown>;
 const isRec = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -208,7 +227,76 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
   },
   XL: sheet,
   EXCEL: sheet,
+  // ---- Escola
+  KTAP(w) {
+    return choices({ title: 'Toque na resposta', steps: arr(w.rounds).filter(isRec).map((r) => {
+      const opts = arr(r.o).map(tokenOf);
+      const right = arr(r.o).indexOf(r.ok);
+      const title = withoutMarks(str(r.t));
+      const ask = withoutMarks(str(r.say));
+      const seen = boardOf(opt(r.vis));
+      return {
+        say: str(r.say) || str(r.t),
+        // a pergunta que já está escrita no quadro não se repete
+        text: seen && boardText(seen).toLowerCase() === (ask || title).toLowerCase() ? undefined : ask || title,
+        // o título curto só aparece quando diz algo que a pergunta não diz
+        board: seen ?? (title && ask && !ask.toLowerCase().includes(title.toLowerCase().replace(/[.…?!]+$/, '')) ? { t: 'text' as const, text: title, look: 'plain' as const } : undefined),
+        cards: opts.some((o) => o.svg) || opts.every((o) => o.text.length <= 16 && o.text.split(/\s/).every((x) => x.length <= 10)),
+        options: opts.map((t, k) => ({
+          text: withoutMarks(t.text), ok: k === right, ...(t.svg ? { token: t } : {}),
+          ...(k === right ? { spoken: opt(r.fb) } : {}),
+          why: k === right ? praise(r.fb) : t.svg ? `${t.gender === 'a' ? 'Essa é a' : 'Esse é o'} ${t.text}.` : undefined,
+        })),
+      };
+    }) });
+  },
+  KSORT(w) {
+    const ask = str(w.ask);
+    const groups = arr(w.b).map(str);
+    return choices({ title: ask, steps: arr(w.items).map(arr).map((it) => {
+      const item = tokenOf(it[0]);
+      const say = str(it[3]);
+      const hint = withoutMarks(say);
+      const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      return {
+        // a fala vira texto na tela só quando acrescenta algo ao item ("Cabe numa mão. Uma uva.")
+        say: say ? (say.includes('?') ? say : `${say} ${ask}`) : `${item.text}. ${ask}`,
+        item: { ...item, text: withoutMarks(item.text) }, inline: true, text: hint && !plain(item.text).includes(plain(hint)) ? hint : undefined,
+        options: groups.map((g, k) => ({ text: g, ok: k === it[1], why: praise(it[2]), spoken: opt(it[2]) })),
+      };
+    }) });
+  },
+  KLINE(w) {
+    const rounds: LineRound[] = arr(w.rounds).filter(isRec).map((r) => {
+      const answer = arr(r.seq).map(tokenOf);
+      const board = boardOf(opt(r.vis));
+      return { say: str(r.say) || 'Toque na ordem certa.', ...(board ? { board } : {}), answer, pieces: scrambled([...answer, ...arr(r.x).map(tokenOf)], answer, (t) => t.text), fb: praise(r.fb) ?? '', spoken: str(r.fb) };
+    }).filter((r) => r.answer.length > 1);
+    return rounds.length ? { kind: 'line', rounds } : null;
+  },
+  KPAR(w) {
+    const rounds = arr(w.rounds).filter(isRec).map((r) => {
+      const pairs = arr(r.pairs).map(arr).filter((p) => p.length >= 2).map((p) => [tokenOf(p[0]), tokenOf(p[1])] as const);
+      const rights = pairs.map((p) => p[1]);
+      return {
+        title: opt(r.t), say: str(r.say) || 'Forme os pares.', english: r.en === true, why: praise(r.why) ?? '', fb: praise(r.fb) ?? '', spoken: str(r.fb),
+        left: pairs.map((p) => p[0]), right: scrambled(rights, rights, (t) => t.text), match: rights.map((t) => t.text),
+      };
+    }).filter((r) => r.left.length > 1);
+    return rounds.length ? { kind: 'pairs', rounds } : null;
+  },
 };
+
+/** A tela já diz "Isso!": o comentário entra sem repetir. */
+function praise(v: unknown): string | undefined {
+  return withoutMarks(str(v)).replace(/^isso!\s*/i, '') || undefined;
+}
+/** Embaralha sem nunca começar pronto. */
+function scrambled<T>(pieces: T[], answer: T[], key: (t: T) => string): T[] {
+  let mixed = steadyShuffle(pieces, answer.map(key).join('|'));
+  for (let n = 1; n < pieces.length && answer.every((a, k) => key(mixed[k]) === key(a)); n++) mixed = [...mixed.slice(1), mixed[0]];
+  return mixed;
+}
 
 function body(w: Raw): Activity | null {
   return choices({ title: 'Escolha a melhor postura', win: { title: opt(w.ok), text: opt(w.fb) }, steps: arr(w.rows).map(arr).map((r) => ({ tag: str(r[0]), options: mix(optionsOf(r[1], [r[2], r[3]]), str(r[0])) })) });
@@ -219,9 +307,7 @@ function sheet(w: Raw): Activity | null {
 }
 function order(pieces: string[], answer: string[], sentence: boolean, fb?: string, title?: string): OrderActivity | null {
   if (answer.length < 2) return null;
-  let mixed = steadyShuffle(pieces, answer.join('|'));
-  if (mixed.every((p, k) => p === answer[k])) mixed = [...mixed.slice(1), mixed[0]]; // nunca começa pronto
-  return { kind: 'order', sentence, pieces: mixed, answer, fb, title };
+  return { kind: 'order', sentence, pieces: scrambled(pieces, answer, (p) => p), answer, fb, title };
 }
 function matchSteps(pairs: Array<{ left: string; right: string; why?: string }>): Activity | null {
   const rights = steadyShuffle([...new Set(pairs.map((p) => p.right))], pairs.map((p) => p.left).join('|'));
@@ -362,6 +448,17 @@ export function builtText(a: ChoicesActivity, s: ChoicesState): { label?: string
   return { label: r.label, text: picks.slice(r.from, s.i + 1).map((k, j) => a.steps[r.from + j].options[k].text).join(r.sep) };
 }
 
+/** O que a narração fala depois da escolha. */
+export function choiceSpeech(o: ActivityOption): string {
+  const w = o.spoken ?? o.why ?? '';
+  return o.ok ? (/^(isso|muito bem)/i.test(w) ? w : `Isso! ${w}`.trim()) : `${w ? `Quase. ${w}` : 'Ainda não.'} Tente outra.`;
+}
+/** Primeira fala da atividade: entra junto com a narração da tela, para uma não cortar a outra. */
+export function openingSpeech(a: Activity | null): string {
+  if (!a) return '';
+  return a.kind === 'choices' ? (a.steps[0].say ?? '') : a.kind === 'line' || a.kind === 'pairs' ? a.rounds[0].say : '';
+}
+
 // ------------------------------------------------------------------ conversa
 export interface DialogState { node: string; path: Array<{ say: string; option: DialogOption }> }
 export const startDialog = (a: DialogActivity): DialogState => ({ node: a.start, path: [] });
@@ -381,6 +478,42 @@ export function placePiece(a: OrderActivity, s: OrderState, k: number): OrderSta
   return a.pieces[k] === a.answer[s.placed.length] ? { placed: [...s.placed, k], wrong: null } : { ...s, wrong: k };
 }
 export const orderFinished = (a: OrderActivity, s: OrderState) => s.placed.length >= a.answer.length;
+
+export interface LineState extends OrderState { r: number }
+export const startLine = (): LineState => ({ r: 0, placed: [], wrong: null });
+export function tapLine(a: LineActivity, s: LineState, k: number): LineState {
+  const r = a.rounds[s.r];
+  const word = (t: Token) => `${t.text}@${t.scale ?? ''}`;
+  return { r: s.r, ...placePiece({ kind: 'order', sentence: false, pieces: r.pieces.map(word), answer: r.answer.map(word) }, s, k) };
+}
+export const lineRoundDone = (a: LineActivity, s: LineState) => s.placed.length >= a.rounds[s.r].answer.length;
+export const nextLine = (a: LineActivity, s: LineState): LineState => (lineRoundDone(a, s) && s.r < a.rounds.length - 1 ? { r: s.r + 1, placed: [], wrong: null } : s);
+/** Por que a peça tocada ainda não entra. */
+export const lineHint = (a: LineActivity, s: LineState): string =>
+  s.wrong === null ? '' : a.rounds[s.r].answer.some((t) => t.text === a.rounds[s.r].pieces[s.wrong!].text) ? 'Esse vem depois. Tente outro.' : 'Esse não entra. Tente outro.';
+
+export interface PairsState {
+  r: number;
+  /** o que está marcado em cada lado, esperando o par */
+  left: number | null;
+  right: number | null;
+  /** pares formados: [esquerda, direita] */
+  done: Array<[number, number]>;
+  wrong: [number, number] | null;
+}
+export const startPairs = (): PairsState => ({ r: 0, left: null, right: null, done: [], wrong: null });
+/** Toca de um lado (dá para começar por qualquer um): com um de cada, confere o par. */
+export function tapPair(a: PairsActivity, s: PairsState, side: 'left' | 'right', k: number): PairsState {
+  if (s.done.some((d) => d[side === 'left' ? 0 : 1] === k)) return s;
+  const now = { ...s, wrong: null, [side]: s[side] === k ? null : k };
+  if (now.left === null || now.right === null) return now;
+  const round = a.rounds[s.r];
+  const pair: [number, number] = [now.left, now.right];
+  const ok = round.match[pair[0]] === round.right[pair[1]].text;
+  return { ...now, left: null, right: null, ...(ok ? { done: [...s.done, pair] } : { wrong: pair }) };
+}
+export const pairsRoundDone = (a: PairsActivity, s: PairsState) => s.done.length >= a.rounds[s.r].left.length;
+export const nextPairs = (a: PairsActivity, s: PairsState): PairsState => (pairsRoundDone(a, s) && s.r < a.rounds.length - 1 ? { ...startPairs(), r: s.r + 1 } : s);
 
 export const wordsRight = (r: WordsActivity['rounds'][number], sel: number[]) => sel.length === r.hit.length && r.hit.every((h) => sel.includes(h));
 

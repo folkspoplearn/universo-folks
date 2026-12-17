@@ -15,6 +15,8 @@ export * from './narration';
 export * from './visual';
 export * from './sheet';
 export * from './sheet-sim';
+export * from './board';
+export * from './svg-defs';
 export * from './activity';
 export * from './scene';
 export type { CharacterMood } from './characters';

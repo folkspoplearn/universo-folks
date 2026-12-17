@@ -52,7 +52,7 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
 
 ## Consequências
 - Os 4 cursos da Escola do lote atual entram com narração. Os 2 do 1º ano ficam automáticos.
-- **Ainda sem narração:** as rodadas dos widgets do 1º ano (`say`/`fb` em `KTAP`, `KSEQ`…). O app ainda não desenha esses widgets.
+- **Atividades da Escola (2026-12-17):** `KTAP`, `KSORT`, `KLINE` e `KPAR` falam a pergunta de cada rodada (automático no 1º ano, botão nos demais) e o retorno de cada toque. A primeira pergunta entra na mesma fala da tela, para uma não cortar a outra. Os demais widgets `K*` ainda não têm tela.
 - A web não tem narração (só o app).
 - A voz depende do aparelho: varia entre celulares e, sem voz pt-BR instalada, pode não sair som.
 - **Custo estimado da voz neural** (US$ 16 por milhão de caracteres, uma vez por frase, com cache por hash):

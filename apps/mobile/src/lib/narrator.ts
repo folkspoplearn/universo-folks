@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NARRATION_LANG, narrationFor, type Narration } from '@folks/shared';
+import { narrationFor, speechParts, type Narration } from '@folks/shared';
 import { useSession } from './session';
 import { playSound, stopSound } from './sound';
 
@@ -9,6 +9,7 @@ import { playSound, stopSound } from './sound';
  * AVSpeechSynthesizer, pelo expo-speech). Não usa a voz do navegador dentro de WebView.
  * - Uma fala por vez: falar de novo, tocar outro som ou sair da tela para a fala anterior.
  * - iPhone: o modo de áudio "toca no silencioso" é ligado antes (playSound -> audioMode).
+ * - Trecho em inglês no meio da fala usa a voz en-US do aparelho (speechParts).
  * - Respeita a preferência "Narração em voz alta" dos Ajustes (desligada = nem o automático fala).
  * Nada é gravado: o app só fala.
  */
@@ -26,7 +27,13 @@ export function useNarrator(courseNarration: Narration | null | undefined) {
     if (!text) return;
     const my = ++seq.current;
     setSpeaking(true);
-    try { await playSound({ kind: 'TTS', lang: NARRATION_LANG, text }); }
+    try {
+      // trechos marcados em inglês ([[red]]) saem na voz em inglês, em sequência
+      for (const p of speechParts(text)) {
+        if (my !== seq.current || !alive.current) break;
+        await playSound({ kind: 'TTS', lang: p.lang, text: p.text });
+      }
+    }
     finally { if (alive.current && my === seq.current) setSpeaking(false); }
   }, []);
 

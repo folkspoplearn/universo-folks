@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.kanbanFinished = exports.startKanban = exports.wordsRight = exports.orderFinished = exports.startOrder = exports.dialogEnd = exports.startDialog = exports.choiceSettled = exports.startChoices = exports.ACTIVITY_TYPES = void 0;
+exports.kanbanFinished = exports.startKanban = exports.wordsRight = exports.nextPairs = exports.pairsRoundDone = exports.startPairs = exports.lineHint = exports.nextLine = exports.lineRoundDone = exports.startLine = exports.orderFinished = exports.startOrder = exports.dialogEnd = exports.startDialog = exports.choiceSettled = exports.startChoices = exports.ACTIVITY_TYPES = void 0;
 exports.steadyShuffle = steadyShuffle;
 exports.activityOf = activityOf;
 exports.simulatorActivityOf = simulatorActivityOf;
@@ -9,11 +9,17 @@ exports.pickChoice = pickChoice;
 exports.nextChoice = nextChoice;
 exports.metersOf = metersOf;
 exports.builtText = builtText;
+exports.choiceSpeech = choiceSpeech;
+exports.openingSpeech = openingSpeech;
 exports.answerDialog = answerDialog;
 exports.placePiece = placePiece;
+exports.tapLine = tapLine;
+exports.tapPair = tapPair;
 exports.moveCard = moveCard;
 const characters_1 = require("./characters");
 const visual_1 = require("./visual");
+const board_1 = require("./board");
+const narration_1 = require("./narration");
 const sheet_sim_1 = require("./sheet-sim");
 const isRec = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -150,7 +156,76 @@ const BUILDERS = {
     },
     XL: sheet,
     EXCEL: sheet,
+    // ---- Escola
+    KTAP(w) {
+        return choices({ title: 'Toque na resposta', steps: arr(w.rounds).filter(isRec).map((r) => {
+                const opts = arr(r.o).map(board_1.tokenOf);
+                const right = arr(r.o).indexOf(r.ok);
+                const title = (0, narration_1.withoutMarks)(str(r.t));
+                const ask = (0, narration_1.withoutMarks)(str(r.say));
+                const seen = (0, board_1.boardOf)(opt(r.vis));
+                return {
+                    say: str(r.say) || str(r.t),
+                    // a pergunta que já está escrita no quadro não se repete
+                    text: seen && (0, board_1.boardText)(seen).toLowerCase() === (ask || title).toLowerCase() ? undefined : ask || title,
+                    // o título curto só aparece quando diz algo que a pergunta não diz
+                    board: seen ?? (title && ask && !ask.toLowerCase().includes(title.toLowerCase().replace(/[.…?!]+$/, '')) ? { t: 'text', text: title, look: 'plain' } : undefined),
+                    cards: opts.some((o) => o.svg) || opts.every((o) => o.text.length <= 16 && o.text.split(/\s/).every((x) => x.length <= 10)),
+                    options: opts.map((t, k) => ({
+                        text: (0, narration_1.withoutMarks)(t.text), ok: k === right, ...(t.svg ? { token: t } : {}),
+                        ...(k === right ? { spoken: opt(r.fb) } : {}),
+                        why: k === right ? praise(r.fb) : t.svg ? `${t.gender === 'a' ? 'Essa é a' : 'Esse é o'} ${t.text}.` : undefined,
+                    })),
+                };
+            }) });
+    },
+    KSORT(w) {
+        const ask = str(w.ask);
+        const groups = arr(w.b).map(str);
+        return choices({ title: ask, steps: arr(w.items).map(arr).map((it) => {
+                const item = (0, board_1.tokenOf)(it[0]);
+                const say = str(it[3]);
+                const hint = (0, narration_1.withoutMarks)(say);
+                const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+                return {
+                    // a fala vira texto na tela só quando acrescenta algo ao item ("Cabe numa mão. Uma uva.")
+                    say: say ? (say.includes('?') ? say : `${say} ${ask}`) : `${item.text}. ${ask}`,
+                    item: { ...item, text: (0, narration_1.withoutMarks)(item.text) }, inline: true, text: hint && !plain(item.text).includes(plain(hint)) ? hint : undefined,
+                    options: groups.map((g, k) => ({ text: g, ok: k === it[1], why: praise(it[2]), spoken: opt(it[2]) })),
+                };
+            }) });
+    },
+    KLINE(w) {
+        const rounds = arr(w.rounds).filter(isRec).map((r) => {
+            const answer = arr(r.seq).map(board_1.tokenOf);
+            const board = (0, board_1.boardOf)(opt(r.vis));
+            return { say: str(r.say) || 'Toque na ordem certa.', ...(board ? { board } : {}), answer, pieces: scrambled([...answer, ...arr(r.x).map(board_1.tokenOf)], answer, (t) => t.text), fb: praise(r.fb) ?? '', spoken: str(r.fb) };
+        }).filter((r) => r.answer.length > 1);
+        return rounds.length ? { kind: 'line', rounds } : null;
+    },
+    KPAR(w) {
+        const rounds = arr(w.rounds).filter(isRec).map((r) => {
+            const pairs = arr(r.pairs).map(arr).filter((p) => p.length >= 2).map((p) => [(0, board_1.tokenOf)(p[0]), (0, board_1.tokenOf)(p[1])]);
+            const rights = pairs.map((p) => p[1]);
+            return {
+                title: opt(r.t), say: str(r.say) || 'Forme os pares.', english: r.en === true, why: praise(r.why) ?? '', fb: praise(r.fb) ?? '', spoken: str(r.fb),
+                left: pairs.map((p) => p[0]), right: scrambled(rights, rights, (t) => t.text), match: rights.map((t) => t.text),
+            };
+        }).filter((r) => r.left.length > 1);
+        return rounds.length ? { kind: 'pairs', rounds } : null;
+    },
 };
+/** A tela já diz "Isso!": o comentário entra sem repetir. */
+function praise(v) {
+    return (0, narration_1.withoutMarks)(str(v)).replace(/^isso!\s*/i, '') || undefined;
+}
+/** Embaralha sem nunca começar pronto. */
+function scrambled(pieces, answer, key) {
+    let mixed = steadyShuffle(pieces, answer.map(key).join('|'));
+    for (let n = 1; n < pieces.length && answer.every((a, k) => key(mixed[k]) === key(a)); n++)
+        mixed = [...mixed.slice(1), mixed[0]];
+    return mixed;
+}
 function body(w) {
     return choices({ title: 'Escolha a melhor postura', win: { title: opt(w.ok), text: opt(w.fb) }, steps: arr(w.rows).map(arr).map((r) => ({ tag: str(r[0]), options: mix(optionsOf(r[1], [r[2], r[3]]), str(r[0])) })) });
 }
@@ -161,10 +236,7 @@ function sheet(w) {
 function order(pieces, answer, sentence, fb, title) {
     if (answer.length < 2)
         return null;
-    let mixed = steadyShuffle(pieces, answer.join('|'));
-    if (mixed.every((p, k) => p === answer[k]))
-        mixed = [...mixed.slice(1), mixed[0]]; // nunca começa pronto
-    return { kind: 'order', sentence, pieces: mixed, answer, fb, title };
+    return { kind: 'order', sentence, pieces: scrambled(pieces, answer, (p) => p), answer, fb, title };
 }
 function matchSteps(pairs) {
     const rights = steadyShuffle([...new Set(pairs.map((p) => p.right))], pairs.map((p) => p.left).join('|'));
@@ -305,6 +377,17 @@ function builtText(a, s) {
     const picks = s.picks.length === s.i ? [...s.picks, s.picked] : s.picks;
     return { label: r.label, text: picks.slice(r.from, s.i + 1).map((k, j) => a.steps[r.from + j].options[k].text).join(r.sep) };
 }
+/** O que a narração fala depois da escolha. */
+function choiceSpeech(o) {
+    const w = o.spoken ?? o.why ?? '';
+    return o.ok ? (/^(isso|muito bem)/i.test(w) ? w : `Isso! ${w}`.trim()) : `${w ? `Quase. ${w}` : 'Ainda não.'} Tente outra.`;
+}
+/** Primeira fala da atividade: entra junto com a narração da tela, para uma não cortar a outra. */
+function openingSpeech(a) {
+    if (!a)
+        return '';
+    return a.kind === 'choices' ? (a.steps[0].say ?? '') : a.kind === 'line' || a.kind === 'pairs' ? a.rounds[0].say : '';
+}
 const startDialog = (a) => ({ node: a.start, path: [] });
 exports.startDialog = startDialog;
 function answerDialog(a, s, k) {
@@ -324,6 +407,38 @@ function placePiece(a, s, k) {
 }
 const orderFinished = (a, s) => s.placed.length >= a.answer.length;
 exports.orderFinished = orderFinished;
+const startLine = () => ({ r: 0, placed: [], wrong: null });
+exports.startLine = startLine;
+function tapLine(a, s, k) {
+    const r = a.rounds[s.r];
+    const word = (t) => `${t.text}@${t.scale ?? ''}`;
+    return { r: s.r, ...placePiece({ kind: 'order', sentence: false, pieces: r.pieces.map(word), answer: r.answer.map(word) }, s, k) };
+}
+const lineRoundDone = (a, s) => s.placed.length >= a.rounds[s.r].answer.length;
+exports.lineRoundDone = lineRoundDone;
+const nextLine = (a, s) => ((0, exports.lineRoundDone)(a, s) && s.r < a.rounds.length - 1 ? { r: s.r + 1, placed: [], wrong: null } : s);
+exports.nextLine = nextLine;
+/** Por que a peça tocada ainda não entra. */
+const lineHint = (a, s) => s.wrong === null ? '' : a.rounds[s.r].answer.some((t) => t.text === a.rounds[s.r].pieces[s.wrong].text) ? 'Esse vem depois. Tente outro.' : 'Esse não entra. Tente outro.';
+exports.lineHint = lineHint;
+const startPairs = () => ({ r: 0, left: null, right: null, done: [], wrong: null });
+exports.startPairs = startPairs;
+/** Toca de um lado (dá para começar por qualquer um): com um de cada, confere o par. */
+function tapPair(a, s, side, k) {
+    if (s.done.some((d) => d[side === 'left' ? 0 : 1] === k))
+        return s;
+    const now = { ...s, wrong: null, [side]: s[side] === k ? null : k };
+    if (now.left === null || now.right === null)
+        return now;
+    const round = a.rounds[s.r];
+    const pair = [now.left, now.right];
+    const ok = round.match[pair[0]] === round.right[pair[1]].text;
+    return { ...now, left: null, right: null, ...(ok ? { done: [...s.done, pair] } : { wrong: pair }) };
+}
+const pairsRoundDone = (a, s) => s.done.length >= a.rounds[s.r].left.length;
+exports.pairsRoundDone = pairsRoundDone;
+const nextPairs = (a, s) => ((0, exports.pairsRoundDone)(a, s) && s.r < a.rounds.length - 1 ? { ...(0, exports.startPairs)(), r: s.r + 1 } : s);
+exports.nextPairs = nextPairs;
 const wordsRight = (r, sel) => sel.length === r.hit.length && r.hit.every((h) => sel.includes(h));
 exports.wordsRight = wordsRight;
 const startKanban = (a) => ({ col: a.cards.map(() => 0), note: null });

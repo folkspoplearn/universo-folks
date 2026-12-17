@@ -54,6 +54,8 @@ __exportStar(require("./narration"), exports);
 __exportStar(require("./visual"), exports);
 __exportStar(require("./sheet"), exports);
 __exportStar(require("./sheet-sim"), exports);
+__exportStar(require("./board"), exports);
+__exportStar(require("./svg-defs"), exports);
 __exportStar(require("./activity"), exports);
 __exportStar(require("./scene"), exports);
 exports.tokens = __importStar(require("./tokens"));

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { activityOf, checkActivityOf, colors, errorMessage, slideSpeech, soundOf, speakable, type Narration, type Slide } from '@folks/shared';
+import { activityOf, checkActivityOf, colors, errorMessage, openingSpeech, slideSpeech, soundOf, speakable, type Narration, type Slide } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { useSound } from '@/lib/sound';
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
@@ -38,7 +38,8 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, look, narration }:
   const narrator = useNarrator(narration);
   const buttonText = s.say ? speakable(s.say) : slideSpeech({ heading: s.heading, text: parts.slice(0, part + 1).join(' ') });
   const autoText = s.say ? (part === 0 ? speakable(s.say) : '') : part === 0 ? slideSpeech({ heading: s.heading, text: parts[0] }) : speakable(parts[part]);
-  useAutoSpeak(narrator, `${i}-${part}`, autoText);
+  // a primeira pergunta da atividade entra na mesma fala: uma não corta a outra
+  useAutoSpeak(narrator, `${i}-${part}`, [autoText, lastPart && !did.activity ? speakable(openingSpeech(activity)) : ''].filter(Boolean).join(' '));
 
   async function next() {
     narrator.stop(); // a fala da tela anterior para quando avança
@@ -73,7 +74,7 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, look, narration }:
             ))}
           </View>
         )}
-        {activity && lastPart && <View style={{ marginTop: 20 }}><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></View>}
+        {activity && lastPart && <View style={{ marginTop: 20 }}><ActivityPlayer key={i} activity={activity} narrator={narrator} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></View>}
         {showCheck && <View style={{ marginTop: 24, borderTopWidth: 1, borderColor: colors.cardBorder, paddingTop: 20 }}><QuickCheck key={i} check={check} onEnd={() => setDid((d) => ({ ...d, check: true }))} /></View>}
         {s.widget && !activity && lastPart && (
           <View style={{ marginTop: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.cardBorder, padding: 12 }}>

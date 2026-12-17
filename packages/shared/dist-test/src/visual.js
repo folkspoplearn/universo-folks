@@ -1,29 +1,23 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.htmlToText = htmlToText;
+exports.htmlToText = void 0;
 exports.parseVisual = parseVisual;
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
-/** Tira as tags e decodifica as entidades mais comuns. */
-function htmlToText(html) {
-    return html
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/b>\s*(?=“)/gi, ': ') // "Marcos · gerente" e a fala dele vêm em marcas coladas
-        .replace(/<[^>]*>/g, '')
-        .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e) => {
-        if (e[0] === '#') {
-            const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-            return Number.isFinite(n) ? String.fromCodePoint(n) : m;
-        }
-        return ENTITIES[e.toLowerCase()] ?? m;
-    })
-        .replace(/[ \t]+/g, ' ')
-        .trim();
-}
+const board_1 = require("./board");
+const html_text_1 = require("./html-text");
+Object.defineProperty(exports, "htmlToText", { enumerable: true, get: function () { return html_text_1.htmlToText; } });
+const svg_defs_1 = require("./svg-defs");
+const PROTOTYPE = /class="(?:k(?:vis|qv|grp|gps|robo|addv|mil|seq|cash|price|bars|leg|nest|name|eq|lista)\b)/;
 function parseVisual(v) {
     if (!v)
         return null;
+    // Escola: o visual vem montado com as classes do protótipo (grade do robô, conta com figuras, cartaz...), às vezes marcado como SVG
+    const source = v.svg || v.html || '';
+    if (/^\s*<(?!svg\b)/.test(source) && PROTOTYPE.test(source)) {
+        const board = (0, board_1.boardOf)(source);
+        return board && { kind: 'board', board };
+    }
     if (v.kind === 'SVG' && v.svg)
-        return { kind: 'svg', svg: v.svg };
+        return { kind: 'svg', svg: (0, svg_defs_1.withDefs)(v.svg) };
     if ((v.kind === 'IMAGE' || v.kind === 'URL') && v.url)
         return { kind: 'image', url: v.url };
     const html = v.html ?? '';
@@ -35,7 +29,7 @@ function parseVisual(v) {
         for (const [k, seg] of inner.split(/<b class="gapb">[\s\S]*?<\/b>/).entries()) {
             if (k > 0)
                 parts.push({ blank: true });
-            const t = htmlToText(seg);
+            const t = (0, html_text_1.htmlToText)(seg);
             if (t)
                 parts.push({ text: t });
         }
@@ -43,9 +37,9 @@ function parseVisual(v) {
     }
     if (/class="dlgq"/.test(html)) {
         const ctx = html.match(/<div class="dlgctx">([\s\S]*?)<\/div>/);
-        const lines = [...html.matchAll(/<div class="dlgb (them|me)">([\s\S]*?)<\/div>/g)].map((m) => ({ who: m[1], text: htmlToText(m[2]) }));
-        return { kind: 'dialog', context: ctx ? htmlToText(ctx[1]) : undefined, lines };
+        const lines = [...html.matchAll(/<div class="dlgb (them|me)">([\s\S]*?)<\/div>/g)].map((m) => ({ who: m[1], text: (0, html_text_1.htmlToText)(m[2]) }));
+        return { kind: 'dialog', context: ctx ? (0, html_text_1.htmlToText)(ctx[1]) : undefined, lines };
     }
-    const text = htmlToText(html);
+    const text = (0, html_text_1.htmlToText)(html);
     return text ? { kind: 'text', text } : null;
 }

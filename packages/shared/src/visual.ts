@@ -1,32 +1,29 @@
+import { boardOf, type Board } from './board';
+import { htmlToText } from './html-text';
+import { withDefs } from './svg-defs';
+
+export { htmlToText };
+
 /**
  * Visual de uma questão em dados, sem injetar HTML na tela (as duas plataformas desenham igual).
  * Formatos do conteúdo do Claude: SVG; HTML com frase de lacuna (gapln/gapb) ou diálogo (dlgq: dlgctx + dlgb them/me).
  */
 export type QuestionVisual =
   | { kind: 'svg'; svg: string }
+  | { kind: 'board'; board: Board }
   | { kind: 'image'; url: string }
   | { kind: 'gap'; parts: Array<{ text: string } | { blank: true }> }
   | { kind: 'dialog'; context?: string; lines: Array<{ who: 'them' | 'me'; text: string }> }
   | { kind: 'text'; text: string };
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
-/** Tira as tags e decodifica as entidades mais comuns. */
-export function htmlToText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/b>\s*(?=“)/gi, ': ') // "Marcos · gerente" e a fala dele vêm em marcas coladas
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
-      if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
-      return ENTITIES[e.toLowerCase()] ?? m;
-    })
-    .replace(/[ \t]+/g, ' ')
-    .trim();
-}
+const PROTOTYPE = /class="(?:k(?:vis|qv|grp|gps|robo|addv|mil|seq|cash|price|bars|leg|nest|name|eq|lista)\b)/;
 
 export function parseVisual(v?: { kind: string; svg?: string; html?: string; url?: string } | null): QuestionVisual | null {
   if (!v) return null;
-  if (v.kind === 'SVG' && v.svg) return { kind: 'svg', svg: v.svg };
+  // Escola: o visual vem montado com as classes do protótipo (grade do robô, conta com figuras, cartaz...), às vezes marcado como SVG
+  const source = v.svg || v.html || '';
+  if (/^\s*<(?!svg\b)/.test(source) && PROTOTYPE.test(source)) { const board = boardOf(source); return board && { kind: 'board', board }; }
+  if (v.kind === 'SVG' && v.svg) return { kind: 'svg', svg: withDefs(v.svg) };
   if ((v.kind === 'IMAGE' || v.kind === 'URL') && v.url) return { kind: 'image', url: v.url };
   const html = v.html ?? '';
   if (!html) return null;

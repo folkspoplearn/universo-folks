@@ -17,6 +17,17 @@ export function speakable(text: string | null | undefined): string {
     .trim();
 }
 
+/** Trecho em inglês no meio do texto: "Vermelho em inglês é [[red]]." (a matriz "[[2, 1], [3, 4]]" não conta). */
+const ENGLISH = /\[\[([^[\]]+)\]\]/g;
+/** O mesmo texto para mostrar na tela: os colchetes nunca aparecem. */
+export const withoutMarks = (text: string | null | undefined): string => (text ?? '').replace(ENGLISH, '$1');
+/** Falas em sequência, cada uma na voz do seu idioma. */
+export function speechParts(text: string): Array<{ lang: string; text: string }> {
+  return text.split(ENGLISH)
+    .map((t, k) => ({ lang: k % 2 ? 'en-US' : NARRATION_LANG, text: t.replace(/^[\s.,;:!?…]+/, '').trim() })) // a pontuação que sobra do trecho anterior não é lida
+    .filter((p) => /[\p{L}\p{N}]/u.test(p.text)); // pontuação solta entre dois trechos não vira fala
+}
+
 /** Tela de aula: `say` ou título + texto. */
 export function slideSpeech(s: { heading?: string; text?: string; textParts?: string[]; say?: string }): string {
   if (s.say) return speakable(s.say);

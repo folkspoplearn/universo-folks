@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { colors, parseVisual, radius, type PublicQuestion } from '@folks/shared';
 import { Text } from './ui';
+import { BoardView } from './board';
 
 const box = { marginTop: 14, borderRadius: radius.md, backgroundColor: colors.bgElevated, padding: 14 } as const;
 
@@ -13,6 +14,8 @@ export function QuestionVisual({ visual }: { visual: PublicQuestion['visual'] })
   switch (v.kind) {
     case 'svg':
       return <View style={[box, { alignItems: 'center', padding: 8 }]}><SvgXml xml={v.svg} width="100%" height={200} /></View>;
+    case 'board':
+      return <View style={[box, { backgroundColor: 'rgba(255,255,255,0.05)' }]}><BoardView b={v.board} /></View>;
     case 'image':
       return <Image source={{ uri: v.url }} style={{ marginTop: 14, height: 200, borderRadius: radius.md }} contentFit="contain" />;
     case 'gap':
