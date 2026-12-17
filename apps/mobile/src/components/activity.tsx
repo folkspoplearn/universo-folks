@@ -3,30 +3,17 @@ import { Pressable, TextInput, View } from 'react-native';
 import {
   answerDialog, builtText, choiceSettled, choiceSpeech, colors, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece, radius, speakable,
   startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight, type checkActivityOf,
-  type Activity, type BreatheActivity, type ChoicesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Token, type Tone, type WordsActivity,
+  type Activity, type BreatheActivity, type Board, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Token, type Tone, type WordsActivity,
 } from '@folks/shared';
 import { Button, Progress, Text, s as ui } from './ui';
 import { Bubble } from './scene';
 import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
+import { Note, RoundHeader, Tile, useVoice, type P, type Voice } from './activity-ui';
+import { SchoolGamePlayer } from './school-games';
 import { NarrationButton } from './sound/narration-button';
-import { useAutoSpeak, type useNarrator } from '@/lib/narrator';
 
-/** onEnd avisa cada vez que a atividade chega ao fim: true = concluída; false = terminou sem atingir a meta (dá para tentar de novo). */
-type P<T> = { a: T; onEnd: (ok: boolean) => void };
-/** narração do curso (Escola); sem ela, a atividade é só para ler */
-type Voice = { narrator?: ReturnType<typeof useNarrator> };
-
-/**
- * Fala da atividade: cada passo novo no modo automático (o primeiro já foi dito pela tela) e o
- * retorno de cada toque em qualquer modo, como nas práticas.
- */
-function useVoice(narrator: Voice['narrator'], step: string, say: string) {
-  const [first] = useState(step);
-  const mute = { mode: null, speaking: false, say: async () => undefined, stop: () => undefined } as ReturnType<typeof useNarrator>;
-  useAutoSpeak(narrator ?? mute, step, step === first ? '' : speakable(say));
-  return (text: string) => { if (narrator?.mode) void narrator.say(speakable(text)); };
-}
+export { Note };
 
 /** Atividade da tela ou simulador da prática, igual à web. A regra vem pronta do pacote compartilhado (activity.ts). */
 export function ActivityPlayer({ activity, onEnd, narrator }: { activity: Activity; onEnd: (ok: boolean) => void } & Voice) {
@@ -35,7 +22,7 @@ export function ActivityPlayer({ activity, onEnd, narrator }: { activity: Activi
     case 'dialog': return <Dialog a={activity} onEnd={onEnd} />;
     case 'order': return <Order a={activity} onEnd={onEnd} />;
     case 'words': return <Words a={activity} onEnd={onEnd} />;
-    case 'flip': return <Flip a={activity} onEnd={onEnd} />;
+    case 'flip': return <Flip a={activity} onEnd={onEnd} narrator={narrator} />;
     case 'steps': return <Steps a={activity} onEnd={onEnd} />;
     case 'breathe': return <Breathe a={activity} onEnd={onEnd} />;
     case 'reflect': return <Reflect a={activity} onEnd={onEnd} />;
@@ -43,6 +30,8 @@ export function ActivityPlayer({ activity, onEnd, narrator }: { activity: Activi
     case 'line': return <Line a={activity} onEnd={onEnd} narrator={narrator} />;
     case 'pairs': return <Pairs a={activity} onEnd={onEnd} narrator={narrator} />;
     case 'sheet': return <SheetPlayer task={activity.task} onEnd={onEnd} />;
+    case 'clues': return <Clues a={activity} onEnd={onEnd} />;
+    default: return <SchoolGamePlayer a={activity} onEnd={onEnd} narrator={narrator} />;
   }
 }
 
@@ -64,23 +53,13 @@ export function SkipLink({ title, onPress }: { title: string; onPress: () => voi
 }
 
 const TONE: Record<Tone, string> = { g: colors.green, m: colors.amber, b: colors.red };
-export function Note({ tone, title, children }: { tone: Tone | 'info'; title?: string; children?: string }) {
-  const c = tone === 'info' ? colors.muted : TONE[tone];
-  if (!title && !children) return null;
-  return (
-    <View accessibilityLiveRegion="polite" style={{ borderRadius: radius.md, borderWidth: 1, borderColor: `${c}66`, backgroundColor: `${c}1a`, paddingHorizontal: 14, paddingVertical: 11 }}>
-      {!!title && <Text weight="black" size={14} style={{ color: c }}>{title}</Text>}
-      {!!children && <Text size={14} style={{ lineHeight: 20 }}>{children}</Text>}
-    </View>
-  );
-}
 const Again = ({ onPress }: { onPress: () => void }) => <Button variant="ghost" title="Tentar de novo" onPress={onPress} />;
 
-function Option({ text, token, card, onPress, color, disabled, faded, center, selected }: { text: string; token?: Token; card?: boolean; onPress: () => void; color?: string; disabled?: boolean; faded?: boolean; center?: boolean; selected?: boolean }) {
+function Option({ text, token, board, card, onPress, color, disabled, faded, center, selected }: { text: string; token?: Token; board?: Board; card?: boolean; onPress: () => void; color?: string; disabled?: boolean; faded?: boolean; center?: boolean; selected?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => ({ borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, borderColor: color ?? colors.cardBorder, backgroundColor: color ? `${color}26` : colors.bgElevated, opacity: faded ? 0.4 : pressed ? 0.8 : 1, ...(card ? { flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 } : {}) })}>
-      {token ? <TokenView t={token} size={76} /> : <Text weight="bold" size={card ? 18 : 15} style={center || card ? { textAlign: 'center' } : undefined}>{text}</Text>}
+      {board ? <BoardView b={board} /> : token ? <TokenView t={token} size={76} /> : <Text weight="bold" size={card ? 18 : 15} style={center || card ? { textAlign: 'center' } : undefined}>{text}</Text>}
     </Pressable>
   );
 }
@@ -119,7 +98,8 @@ function Choices({ a, onEnd, narrator }: P<ChoicesActivity> & Voice) {
       {step.heard?.map((h, k) => <View key={k} style={{ alignSelf: 'flex-start', borderRadius: 16, borderBottomLeftRadius: 4, backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 8 }}><Text weight="bold" size={14}>{h}</Text></View>)}
       {!!step.quote && <View style={{ borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.05)', padding: 12 }}><Text weight="bold" style={{ fontStyle: 'italic' }}>{step.quote}</Text></View>}
       {!!step.say && !!narrator && <NarrationButton narrator={narrator} text={speakable(step.say)} />}
-      {!!step.board && <BoardView b={step.board} />}
+      {!!step.message && <Phone m={step.message} reply={settled ? chosen?.text : undefined} />}
+      {!!step.board && <BoardView b={settled && step.solved ? step.solved : step.board} />}
       {!!step.item && <View style={{ alignSelf: 'center', maxWidth: '100%', alignItems: 'center', borderRadius: 24, borderWidth: 1, borderColor: settled ? colors.green : colors.cardBorder, backgroundColor: settled ? `${colors.green}1a` : 'rgba(255,255,255,0.05)', paddingHorizontal: 22, paddingVertical: 18 }}><TokenView t={step.item} size={110} textSize={22} /></View>}
       {!!step.text && <Text weight="bold" size={step.item ? 15 : 17} tone={step.item ? 'muted' : undefined} style={{ lineHeight: 24, ...(step.item ? { textAlign: 'center' } : {}) }}>{step.text}</Text>}
       {step.before !== undefined && <Text tone="muted" size={13}>{step.before < 0 ? `Gastou ${-step.before}% da bateria.` : `Recarregou ${step.before}%.`} O que você faz agora?</Text>}
@@ -129,8 +109,8 @@ function Choices({ a, onEnd, narrator }: P<ChoicesActivity> & Voice) {
           const on = s.picked === k;
           const good = on && (a.mode === 'right' ? o.ok : (o.delta ?? 0) > 0 || o.ok);
           return (
-            <View key={`${s.i}-${k}`} style={step.inline ? { flexGrow: 1, flexBasis: '45%' } : step.cards ? { width: step.options.length === 3 ? '31%' : '48%', flexGrow: step.options.length > 3 ? 0 : 1 } : undefined}>
-              <Option text={o.text} token={o.token} card={step.cards} center={step.inline} selected={on} disabled={wrong || settled} faded={settled && !on} color={good ? colors.green : wrong || (on && settled) ? colors.red : undefined} onPress={() => pick(k)} />
+            <View key={`${s.i}-${k}`} style={step.inline ? (step.flow ? undefined : { flexGrow: 1, flexBasis: '45%' }) : step.cards ? { width: step.options.length === 3 ? '31%' : '48%', flexGrow: step.options.length > 3 ? 0 : 1 } : undefined}>
+              <Option text={o.text} token={o.token} board={o.board} card={step.cards} center={step.inline} selected={on} disabled={wrong || settled} faded={settled && !on} color={good ? colors.green : wrong || (on && settled) ? colors.red : undefined} onPress={() => pick(k)} />
             </View>
           );
         })}
@@ -139,6 +119,20 @@ function Choices({ a, onEnd, narrator }: P<ChoicesActivity> & Voice) {
       {built && <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.amber}66`, backgroundColor: `${colors.amber}1a`, padding: 12 }}>{!!built.label && <Text tone="amber" weight="black" size={11}>{built.label}</Text>}<Text weight="bold">{built.text}</Text></View>}
       {settled && !!step.after && <Text tone="muted" size={14}>{step.after}</Text>}
       {settled && !closes && <Button title={last ? 'Ver como ficou' : (a.nextLabel ?? 'Próximo')} onPress={() => go(nextChoice(a, s))} />}
+    </View>
+  );
+}
+
+/** Celular com a mensagem que chegou e, depois de resolver, a resposta. */
+function Phone({ m, reply }: { m: NonNullable<ChoiceStep['message']>; reply?: string }) {
+  const say = (t: string, mine: boolean, k: number) => <View key={k} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '88%', borderRadius: 14, borderBottomLeftRadius: mine ? 14 : 4, borderBottomRightRadius: mine ? 4 : 14, backgroundColor: mine ? '#166534' : '#1f2937', paddingHorizontal: 11, paddingVertical: 8 }}><Text size={14} style={{ color: '#fff' }}>{t}</Text></View>;
+  return (
+    <View style={{ alignSelf: 'center', width: '100%', maxWidth: 310, borderRadius: 26, borderWidth: 4, borderColor: '#374151', backgroundColor: '#111827', padding: 11, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: 'rgba(255,255,255,0.1)', paddingBottom: 8 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#374151' }}><TokenView t={m.avatar} size={30} /></View>
+        <View style={{ flex: 1 }}><Text weight="black" size={14} style={{ color: '#fff' }}>{m.from}</Text><Text size={11} style={{ color: '#9ca3af' }}>{m.sub}</Text></View>
+      </View>
+      <View style={{ gap: 7 }}>{m.lines.map((l, k) => say(l, false, k))}{!!reply && say(reply, true, 99)}</View>
     </View>
   );
 }
@@ -214,13 +208,6 @@ function Order({ a, onEnd }: P<OrderActivity>) {
   );
 }
 
-const RoundHeader = ({ title, i, n }: { title: string; i: number; n: number }) => (
-  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-    <Text tone="muted" weight="black" size={11} style={{ flex: 1, textTransform: 'uppercase' }}>{title}</Text>
-    {n > 1 && <Text tone="muted" weight="black" size={11}>{i + 1}/{n}</Text>}
-  </View>
-);
-
 /** Tocar na ordem, em rodadas (Escola): palavras, letras ou figuras. */
 function Line({ a, onEnd, narrator }: P<LineActivity> & Voice) {
   const [s, setS] = useState(startLine);
@@ -242,9 +229,9 @@ function Line({ a, onEnd, narrator }: P<LineActivity> & Voice) {
   return (
     <View style={{ gap: 12 }}>
       <RoundHeader title="Toque na ordem certa" i={s.r} n={a.rounds.length} />
-      {!!narrator && <NarrationButton narrator={narrator} text={speakable(r.say)} />}
-      {!!r.board && <BoardView b={r.board} />}
-      <Text weight="bold" size={17} style={{ lineHeight: 24 }}>{withoutMarks(r.say)}</Text>
+      {!!narrator && !r.dictation && <NarrationButton narrator={narrator} text={speakable(r.say)} />}
+      {r.dictation && narrator?.mode && !done ? <Button variant="ghost" title="🔊 Ouvir a palavra" onPress={() => speak(r.dictation!)} /> : !!r.board && <BoardView b={r.board} />}
+      <Text weight="bold" size={17} style={{ lineHeight: 24 }}>{withoutMarks(r.text ?? r.say)}</Text>
       <View accessibilityLabel={`Sua ordem: ${s.placed.length} de ${r.answer.length}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {r.answer.map((t, i) => {
           const on = i < s.placed.length;
@@ -266,16 +253,6 @@ function Line({ a, onEnd, narrator }: P<LineActivity> & Voice) {
     </View>
   );
 }
-function Tile({ t, onPress, color, size, disabled, selected, badge, fill }: { t: Token; onPress: () => void; color?: string; size: number; disabled?: boolean; selected?: boolean; badge?: number; fill?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${t.text}, par ${badge}` : t.text} accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 6, minWidth: 54, minHeight: 50, maxWidth: '100%', alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, borderColor: color ? `${color}99` : colors.cardBorder, backgroundColor: fill && color ? `${color}26` : colors.bgElevated, opacity: pressed ? 0.8 : 1 })}>
-      {!!badge && <Text tone="green" weight="black" size={12}>{badge}</Text>}
-      <TokenView t={t} size={size} textSize={15} />
-    </Pressable>
-  );
-}
-
 /** Formar pares (Escola): um de cada lado, começando por qualquer um. */
 function Pairs({ a, onEnd, narrator }: P<PairsActivity> & Voice) {
   const [s, setS] = useState(startPairs);
@@ -348,24 +325,31 @@ function Words({ a, onEnd }: P<WordsActivity>) {
   );
 }
 
-function Flip({ a, onEnd }: P<FlipActivity>) {
+function Flip({ a, onEnd, narrator }: P<FlipActivity> & Voice) {
   const [open, setOpen] = useState<number[]>([]);
-  function flip(k: number) { if (open.includes(k)) return; const n = [...open, k]; setOpen(n); if (n.length === a.cards.length) onEnd(true); }
+  const speak = useVoice(narrator, '0', a.say ?? '');
+  function flip(k: number) { if (a.cards[k].say) speak(a.cards[k].say!); if (open.includes(k)) return; const n = [...open, k]; setOpen(n); if (n.length === a.cards.length) onEnd(true); }
   return (
     <View style={{ gap: 10 }}>
-      <Text tone="muted" size={14}>Toque em cada cartão para ver o outro lado. {open.length}/{a.cards.length}</Text>
+      <Text tone="muted" size={14}>{a.say ? withoutMarks(a.say) : 'Toque em cada cartão para ver o outro lado.'} {open.length}/{a.cards.length}</Text>
       {a.cards.map((c, k) => {
         const on = open.includes(k);
         return (
           <Pressable key={k} accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => flip(k)} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: on ? `${colors.green}80` : colors.cardBorder, backgroundColor: on ? `${colors.green}1a` : colors.bgElevated, padding: 14, gap: 3 }}>
             {a.labels && <Text tone="muted" weight="bold" size={11} style={{ textTransform: 'uppercase' }}>{a.labels[0]}</Text>}
-            <Text weight="bold" tone={on ? 'muted' : 'ink'} size={on ? 14 : 16}>{c.front}</Text>
-            {on && <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: colors.cardBorder, paddingTop: 8, gap: 3 }}>{a.labels && <Text tone="green" weight="bold" size={11} style={{ textTransform: 'uppercase' }}>{a.labels[1]}</Text>}<Text weight="bold" size={16}>{c.back}</Text>{!!c.note && <Text tone="muted" size={13}>{c.note}</Text>}</View>}
+            <Text weight="bold" tone={on ? 'muted' : 'ink'} size={c.token ? 32 : on ? 14 : 16}>{c.front}</Text>
+            {on && <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: colors.cardBorder, paddingTop: 8, gap: 3 }}>{a.labels && <Text tone="green" weight="bold" size={11} style={{ textTransform: 'uppercase' }}>{a.labels[1]}</Text>}{!!c.token && <TokenView t={c.token} size={72} />}<Text weight="bold" size={16}>{c.back}</Text>{!!c.note && <Text tone="muted" size={13}>{c.note}</Text>}</View>}
           </Pressable>
         );
       })}
     </View>
   );
+}
+
+/** Investigar todas as pistas e depois responder. */
+function Clues({ a, onEnd }: P<CluesActivity>) {
+  const [ready, setReady] = useState(false);
+  return <View style={{ gap: 22 }}><Flip a={a.clues} onEnd={() => setReady(true)} />{ready && <Choices a={a.question} onEnd={onEnd} />}</View>;
 }
 
 function Steps({ a, onEnd }: P<StepsActivity>) {

@@ -65,12 +65,28 @@ Formatos prontos na web e no app desde 2026-12-16. A regra fica em `packages/sha
 | `KSORT` (Escola) | Separar cada item num grupo (2 a 4 botões) | acerta todos |
 | `KLINE` (Escola) | Tocar na ordem; pode ter peça intrusa (`x`) | completa as rodadas |
 | `KPAR` (Escola) | Formar pares, começando por qualquer lado; `en: true` = esquerda em inglês | todos os pares |
+| `KPICK`, `KSEQ`, `KCMP`, `KADD` (Escola) | Escolher: figura que começa com a letra, o que vem depois na fila, grupo com mais ou menos, conta com figuras | acerta todas as rodadas |
+| `KDET`, `KCEL`, `KQUAD` (Escola) | Achar a palavra errada e corrigir; responder a mensagem do celular; completar o balão do quadrinho | acerta todas as rodadas |
+| `KSYL` (Escola) | Montar a palavra com sílabas; `x` = sílaba intrusa, `dit` = ditado (ouve em vez de ver a figura) | monta todas |
+| `KVOG` (Escola) | Tocar nas cinco vogais para ouvir | toca nas cinco |
+| `KHOT`, `KSCENE` (Escola) | Tocar no lugar certo do desenho (corpo, planta, computador, parque) | acha todos |
+| `KROBO` (Escola) | Programar o robô: montar os comandos e rodar; desvia de obstáculo (`w`) e pega itens (`get`) | chega à estrela em todas |
+| `KPATH` (Escola) | Andar pelo mapa com as setas | chega em todos |
+| `KMEM`, `KCOUNT` (Escola) | Jogo da memória; tocar em cada figura para contar e dizer quantas são | todos os pares; todas as rodadas |
+| `KDESK` (Escola) | Guardar cada coisa na pasta ou caixa certa | tudo guardado |
+| `KTELA` (Escola) | Montar o dia com no máximo `max` telas e uma brincadeira de mexer o corpo | dia equilibrado |
+| `KSENHA` (Escola) | Juntar pedaços numa senha forte (8 letras ou mais, maiúscula e minúscula, número e símbolo), sem dado pessoal (`p`) nem sequência fácil (`e`) | senha forte em todas |
+| `KPIX` (Escola) | Pintar quadradinhos seguindo o código 0 e 1 | desenha todas |
+| `MARK`, `PROP`, `DET` | Tocar na frase certa; montar a proposta de intervenção; investigar as pistas e responder | acerta todas |
+| `CIRC`, `CIRC2` | Montar o circuito e acender; comparar série e paralelo com uma lâmpada queimada | acende; testa as duas ligações |
+| `SIM` (só `e_kwh`) | Simulador da conta de luz: potência, tempo e preço, com botões − e + | faz os ajustes pedidos (`moves`) |
 
 - **Errou:** a tela explica o motivo e deixa tentar de novo, sem limite.
 - **Pular:** a aula tem "Pular atividade", para ninguém ficar preso.
 - **Ordem das opções:** o conteúdo traz a certa primeiro; a tela embaralha, sempre do mesmo jeito.
 - **Vídeo:** o "confere rapidinho" aparece quando o vídeo termina.
-- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `SIM`, `MODES`, `PRON`, `PHRASE` os de Música (`F*`, `GROOVE`...) e os raros da Escola: `KVOG`, `KPICK`, `KMEM`, `KSYL`, `KSCENE`, `KSEQ`, `KCOUNT`, `KCMP`, `KADD`, `KHOT`, `KPATH`, `KDET`, `KQUAD`, `KROBO`, `KDESK`, `KCEL`, `KTELA`, `KPIX`, `KSENHA` (6% das telas da Escola, quase todas nos primeiros anos).
+- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `MODES`, `PRON`, `PHRASE`, os simuladores `SIM` que não são o `e_kwh` e os de Música (`F*`, `GROOVE`...). **Na Escola não falta nenhum** (2026-12-17).
+- **Regra dos jogos da Escola:** `packages/shared/src/school-games.ts`; cenas, sílabas e nomes das letras em `school-scenes.ts` (gerado do protótipo).
 
 ### Figuras e quadros da Escola (2026-12-17)
 - **Figura pela chave:** opções e itens citam o desenho ("gato", "bola@.38" = menor). Os 204 desenhos vêm do protótipo do cliente e ficam em `packages/shared/src/school-art.ts`. Chave sem desenho aparece como texto.

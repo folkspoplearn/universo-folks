@@ -8,13 +8,14 @@ import { htmlToText } from './html-text';
  */
 export type Board =
   | { t: 'svg'; svg: string; /** largura máxima */ w: number; /** altura ÷ largura */ ratio: number; label?: string; faded?: boolean }
-  | { t: 'text'; text: string; look: 'plain' | 'card' | 'paper' | 'op' | 'small' }
+  | { t: 'text'; text: string; look: 'plain' | 'card' | 'paper' | 'op' | 'small' | 'big' }
   | { t: 'row' | 'col' | 'group'; items: Board[] }
   | { t: 'grid'; cols: number; cell: number; items: Array<Board | null>; /** casa destacada (robô) */ marks?: number[]; lined?: boolean }
   | { t: 'bars'; title?: string; bars: Array<{ value: string; pct: number; icon?: Board }> }
   | { t: 'legend'; items: Array<{ color?: string; text: string }> }
   | { t: 'table'; rows: string[][] }
   | { t: 'color'; color: string }
+  | { t: 'comic'; panels: Array<{ who: Token[]; shape: 'talk' | 'think' | 'shout'; balloon?: string; /** balão que falta */ blank?: boolean; caption?: string; sound?: string }> }
   | { t: 'nest'; names: string[]; on: number };
 
 interface El { tag: string; cls: string[]; style: string; attrs: string; kids: Array<El | string>; raw?: string }

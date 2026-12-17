@@ -3,6 +3,11 @@ import { htmlToText } from './visual';
 import { boardOf, boardText, tokenOf, type Board, type Token } from './board';
 import { withoutMarks } from './narration';
 import { sheetTaskOf, type SheetTask } from './sheet-sim';
+import { arr, isRec, num, opt, recs, steadyShuffle, str, type Raw } from './raw';
+import { GAME_BUILDERS, nearNumbers, type SchoolGame } from './school-games';
+import { LETTER_NAMES, SYLLABLES } from './school-scenes';
+
+export { steadyShuffle };
 
 /**
  * Atividades das aulas (widget da tela, "confere rapidinho") e simuladores da prática.
@@ -19,6 +24,8 @@ export interface ActivityOption {
   kpi?: { seconds: number; solved: boolean; score: number };
   /** resposta em figura (Escola); `text` é o nome dela, para o leitor de tela */
   token?: Token;
+  /** resposta em quadro (grupo de figuras); `text` descreve para o leitor de tela */
+  board?: Board;
   /** o comentário para a narração, com as marcas de inglês ([[ ]]) */
   spoken?: string;
 }
@@ -38,7 +45,13 @@ export interface ChoiceStep {
   inline?: boolean;
   /** quadro da pergunta e item a separar (Escola) */
   board?: Board;
+  /** o quadro já completo, depois da resposta certa */
+  solved?: Board;
   item?: Token;
+  /** mensagem recebida no celular */
+  message?: { from: string; sub: string; avatar: Token; lines: string[] };
+  /** palavras de uma frase: lado a lado, sem esticar */
+  flow?: boolean;
   /** respostas em cartões lado a lado: figuras ou textos curtos */
   cards?: boolean;
   /** o que a narração fala ao abrir o passo ([[ ]] = inglês) */
@@ -73,40 +86,23 @@ export interface DialogActivity {
   ends: Record<Tone, { title: string; text: string }>;
 }
 export interface OrderActivity { kind: 'order'; title?: string; sentence: boolean; pieces: string[]; answer: string[]; fb?: string }
-export interface LineRound { say: string; board?: Board; answer: Token[]; pieces: Token[]; fb: string; spoken: string }
+export interface LineRound { say: string; /** texto da tela, quando difere da fala */ text?: string; /** ditado: palavra para ouvir; o quadro só aparece no fim (ou se não houver voz) */ dictation?: string; board?: Board; answer: Token[]; pieces: Token[]; fb: string; spoken: string }
 /** Tocar na ordem, em rodadas (Escola). A peça intrusa fica em `pieces` e não em `answer`. */
 export interface LineActivity { kind: 'line'; rounds: LineRound[] }
 export interface PairsRound { title?: string; say: string; left: Token[]; right: Token[]; /** palavras da esquerda em inglês */ english: boolean; why: string; fb: string; spoken: string }
 /** Formar pares: uma de cada lado (Escola). A direita já vem embaralhada; left[k] combina com `match[k]`. */
 export interface PairsActivity { kind: 'pairs'; rounds: Array<PairsRound & { match: string[] }> }
 export interface WordsActivity { kind: 'words'; pause: boolean; nextLabel: string; rounds: Array<{ words: string[]; hit: number[]; fb: string; tip?: string }> }
-export interface FlipActivity { kind: 'flip'; labels: [string, string] | null; cards: Array<{ front: string; back: string; note?: string }> }
+export interface FlipActivity { kind: 'flip'; labels: [string, string] | null; /** convite, para a narração */ say?: string; cards: Array<{ front: string; back: string; note?: string; token?: Token; /** fala ao virar */ say?: string }> }
+/** Investigar as pistas e só então responder. */
+export interface CluesActivity { kind: 'clues'; clues: FlipActivity; question: ChoicesActivity }
 export interface StepsActivity { kind: 'steps'; list: string[] }
 export interface BreatheActivity { kind: 'breathe'; cycles: number; fb?: string }
 export interface ReflectActivity { kind: 'reflect'; title: string; questions: Array<{ label: string; ask: string; example: string }> }
 export interface KanbanActivity { kind: 'kanban'; wip: number; cards: Array<{ text: string; due: string; done: string }>; fb?: string }
 export interface SheetActivity { kind: 'sheet'; task: SheetTask }
-export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity;
+export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity | CluesActivity | SchoolGame;
 
-type Raw = Record<string, unknown>;
-const isRec = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
-const opt = (v: unknown): string | undefined => str(v) || undefined;
-const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-
-/** Embaralha sempre do mesmo jeito para o mesmo texto: a certa vem primeiro no conteúdo, e a tela não pode trocar a ordem a cada desenho. */
-export function steadyShuffle<T>(list: T[], seed: string): T[] {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9;
-    const j = ((h ^ (h >>> 13)) >>> 0) % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 const mix = (o: ActivityOption[], seed: string) => steadyShuffle(o, seed + o.map((x) => x.text).join('|'));
 /** [textos], [motivos] e a posição da certa */
 const optionsOf = (texts: unknown, whys: unknown, right = 0): ActivityOption[] => arr(texts).map((t, k) => ({ text: str(t), ok: k === right, why: opt(arr(whys)[k]) }));
@@ -245,7 +241,7 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
         options: opts.map((t, k) => ({
           text: withoutMarks(t.text), ok: k === right, ...(t.svg ? { token: t } : {}),
           ...(k === right ? { spoken: opt(r.fb) } : {}),
-          why: k === right ? praise(r.fb) : t.svg ? `${t.gender === 'a' ? 'Essa é a' : 'Esse é o'} ${t.text}.` : undefined,
+          why: k === right ? praise(r.fb) : t.svg ? thisIs(t) : undefined,
         })),
       };
     }) });
@@ -285,7 +281,139 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
     }).filter((r) => r.left.length > 1);
     return rounds.length ? { kind: 'pairs', rounds } : null;
   },
+  KPICK(w) {
+    return choices({ title: 'Qual começa com esta letra?', steps: recs(w.rounds).map((r) => {
+      const L = str(r.L);
+      const name = LETTER_NAMES[L] ?? L;
+      return {
+        say: `Toque na figura que começa com a letra ${name}.`, text: 'Toque na figura que começa com esta letra.', board: { t: 'text', text: L, look: 'big' }, cards: true,
+        options: arr(r.o).map((k) => { const t = tokenOf(k); const ok = k === r.ok; return { text: t.text, token: t, ok, why: ok ? `${upFirst(t.text)} começa com ${L}.` : thisIs(t), ...(ok ? { spoken: `${t.text} começa com ${name}.` } : {}) }; }),
+      };
+    }) });
+  },
+  KSEQ(w) {
+    return choices({ title: 'Descubra o segredo da fila', steps: recs(w.rounds).map((r) => {
+      const row = arr(r.s).map((x) => tokenBoard(tokenOf(x), 52));
+      const ask = str(r.say) || 'O que vem depois? Complete a fila.';
+      const right = tokenOf(r.ok);
+      return {
+        say: ask, text: withoutMarks(ask), cards: true,
+        board: { t: 'row', items: [...row, { t: 'text', text: '?', look: 'op' }] }, solved: { t: 'row', items: [...row, tokenBoard(right, 52, 'op')] },
+        options: arr(r.o).map((x) => { const t = tokenOf(x); const ok = x === r.ok; return { text: t.text, ...(t.svg ? { token: t } : {}), ok, why: ok ? 'Você descobriu o segredo.' : 'Olhe a fila desde o começo.' }; }),
+      };
+    }) });
+  },
+  KCMP(w) {
+    return choices({ title: 'Compare os grupos', steps: recs(w.rounds).map((r) => {
+      const more = r.ask === 'mais';
+      const t = tokenOf(r.k);
+      const n = [num(r.a), num(r.b)];
+      return {
+        say: `Toque no grupo que tem ${str(r.ask)}.`, text: `Qual grupo tem ${str(r.ask)}?`, cards: true,
+        options: n.map((v, k) => {
+          const other = n[1 - k];
+          const ok = more ? v > other : v < other;
+          return { text: `grupo com ${v}: ${t.text}`, board: things(t, v, 0, 3, 34), ok, why: ok ? `${v} é ${str(r.ask)} que ${other}.` : `Esse tem ${v}. O outro tem ${other}.` };
+        }),
+      };
+    }) });
+  },
+  KADD(w) {
+    return choices({ title: 'Conte para descobrir', steps: recs(w.rounds).map((r) => {
+      const t = tokenOf(r.k);
+      const [a, b] = [num(r.a), num(r.b)];
+      const minus = r.op === '-';
+      const res = minus ? a - b : a + b;
+      const sum = `${a} ${minus ? '−' : '+'} ${b} =`;
+      const pics: Board = minus ? things(t, a, b) : { t: 'row', items: [things(t, a), { t: 'text', text: '+', look: 'op' }, things(t, b)] };
+      const board = (end: string | number): Board => ({ t: 'col', items: [pics, { t: 'text', text: `${sum} ${end}`, look: 'plain' }] });
+      return {
+        say: minus ? `Tinha ${a}. ${b === 1 ? 'Saiu 1' : `Saíram ${b}`}. Quantos ficaram?` : `${a} mais ${b}. Quantos são ao todo?`, text: minus ? `Tinha ${a}. ${b === 1 ? 'Saiu 1' : `Saíram ${b}`}. Quantos ficaram?` : 'Quantos são ao todo?', cards: true,
+        board: board('?'), solved: board(res),
+        options: nearNumbers(res, `${str(r.k)}${sum}`).map((v) => ({ text: String(v), ok: v === res, why: v === res ? `${sum} ${res}.` : 'Conte de novo.', ...(v === res ? { spoken: `${a} ${minus ? 'menos' : 'mais'} ${b} é ${res}.` } : {}) })),
+      };
+    }) });
+  },
+  KDET(w) {
+    return choices({ title: 'Detetive das letras', steps: recs(w.rounds).flatMap((r): ChoiceStep[] => {
+      const words = arr(r.s).map(str);
+      const at = num(r.bad, -1);
+      const phrase = (x: string): Board => ({ t: 'text', text: words.map((t, k) => (k === at ? x : t)).join(' '), look: 'card' });
+      return [
+        { say: opt(r.say) ?? `Leia a frase: ${words.join(' ').toLowerCase()}. Uma palavra está escrita errado. Ache e toque nela.`, text: 'Uma palavra está escrita errado. Toque nela.', inline: true, flow: true,
+          options: words.map((t, k) => ({ text: t, ok: k === at, why: k === at ? 'Você achou a palavra errada.' : `${t} está certo.` })) },
+        { say: 'Como se escreve certo?', text: 'Como se escreve certo?', board: phrase('［ ? ］'), solved: phrase(str(r.ok)), cards: true,
+          options: arr(r.o).map((x) => ({ text: str(x), ok: x === r.ok, why: x === r.ok ? praise(r.fb) : praise(r.no) ?? 'Não é esse. Leia em voz alta.', ...(x === r.ok ? { spoken: opt(r.fb) } : {}) })) },
+      ];
+    }) });
+  },
+  KCEL(w) {
+    return choices({ title: 'Chegou uma mensagem', steps: recs(w.rounds).map((r) => {
+      const lines = [...arr(r.pre), r.msg].map((m) => htmlToText(str(m)));
+      const from = str(r.from);
+      return { ...answers(r), say: `Chegou uma mensagem de ${str(r.fromSay) || from}. ${opt(r.say) ?? lines.join(' ')}`, text: 'O que você faz?', message: { from, sub: str(r.sub) || 'agora', avatar: tokenOf(str(r.av) || from.charAt(0)), lines } };
+    }) });
+  },
+  KQUAD(w) {
+    return choices({ title: 'Complete a história', steps: recs(w.rounds).map((r) => {
+      const comic = (fill: string | null): Board => ({ t: 'comic', panels: recs(r.p).map((p, k) => ({
+        who: arr(p.a).map(tokenOf), shape: p.t === 'pensa' ? 'think' : p.t === 'grito' ? 'shout' : 'talk', ...(opt(p.n) ? { caption: str(p.n) } : {}), ...(opt(p.fx) ? { sound: str(p.fx) } : {}),
+        ...(k === r.blank ? { balloon: fill ?? '?', blank: !fill } : opt(p.b) ? { balloon: str(p.b) } : {}),
+      })) });
+      return { ...answers(r), say: str(r.say), text: withoutMarks(str(r.say)), board: comic(null), solved: comic(str(arr(r.o)[num(r.ok)])) };
+    }) });
+  },
+  KSYL(w) {
+    const rounds: LineRound[] = recs(w.rounds).flatMap((r) => {
+      const key = str(r.k);
+      const syl = Object.prototype.hasOwnProperty.call(SYLLABLES, key) ? SYLLABLES[key] : [];
+      const t = tokenOf(key);
+      if (syl.length < 2) return [];
+      const answer = syl.map((x) => ({ text: x }));
+      const pieces = [...answer, ...arr(r.x).map((x) => ({ text: str(x) }))];
+      return [{
+        say: r.dit ? `Escute e monte a palavra: ${t.text}.` : `Monte a palavra ${t.text}.`, text: r.dit ? 'Escute e monte a palavra.' : 'Junte os pedacinhos e monte a palavra.',
+        ...(r.dit ? { dictation: t.text } : {}), board: tokenBoard(t, 130), answer, pieces: scrambled(pieces, answer, (x) => x.text),
+        fb: `${syl.join(' + ')} = ${syl.join('')}`, spoken: `${syl.join(', ').toLowerCase()}. ${t.text}!`,
+      }];
+    });
+    return rounds.length ? { kind: 'line', rounds } : null;
+  },
+  KVOG(w) {
+    const cards = [['A', 'abelha'], ['E', 'estrela'], ['I', 'ilha'], ['O', 'ovo'], ['U', 'uva']].map(([L, k]) => { const t = tokenOf(k); return { front: L, back: t.text.toUpperCase(), token: t, say: `${LETTER_NAMES[L]}. ${LETTER_NAMES[L]} de ${t.text}.` }; });
+    return { kind: 'flip', labels: null, say: str(w.say) || 'Toque em cada letra para ouvir.', cards };
+  },
+  // ---- 6º ano em diante
+  MARK(w) {
+    return choices({ title: 'Leia e toque na frase', nextLabel: 'Próximo texto', steps: recs(w.rounds).map((r) => ({
+      text: str(r.ask), options: arr(r.s).map((t, k) => ({ text: str(t), ok: k === r.ok, why: k === r.ok ? opt(r.why) : (opt(r.dica) ?? 'Releia com calma.') })),
+    })) });
+  },
+  PROP(w) {
+    return choices({ title: 'Monte a sua proposta', steps: recs(w.slots).map((x) => ({
+      tag: str(x.n), text: str(x.q), options: mix(arr(x.o).map(arr).map((o) => ({ text: str(o[0]), ok: o[1] === true, why: opt(o[2]) })), str(x.n)), result: { label: 'Sua proposta', from: 0, sep: ' ' },
+    })) });
+  },
+  DET(w) {
+    const cards = arr(w.pistas).map(arr).map((p) => ({ front: str(p[0]), back: str(p[1]) })).filter((c) => c.front && c.back);
+    const opts = arr(w.opts).map(arr);
+    const question = choices({ title: 'Junte as pistas', steps: [{ text: str(w.q), options: mix(optionsOf(opts.map((o) => o[0]), opts.map((o) => o[1])), str(w.q)) }] });
+    return cards.length && question ? { kind: 'clues', clues: { kind: 'flip', labels: null, cards }, question } : null;
+  },
+  ...GAME_BUILDERS,
 };
+
+const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const thisIs = (t: Token) => `${t.gender === 'a' ? 'Essa é a' : 'Esse é o'} ${t.text}.`;
+const tokenBoard = (t: Token, w: number, look: 'plain' | 'op' = 'plain'): Board => (t.svg ? { t: 'svg', svg: t.svg, w, ratio: 1, label: t.text } : { t: 'text', text: t.text, look });
+/** Grupo de figuras iguais; as últimas `out` saem (apagadas). */
+function things(t: Token, n: number, out = 0, cols = 5, cell = 40): Board {
+  return { t: 'grid', cols: Math.max(1, Math.min(n, cols)), cell, items: Array.from({ length: n }, (_, k) => ({ t: 'svg' as const, svg: t.svg ?? '', w: cell, ratio: 1, ...(k >= n - out ? { faded: true } : {}) })) };
+}
+/** Respostas em texto com um comentário para a certa e outro para a errada. */
+const answers = (r: Raw): Pick<ChoiceStep, 'options'> => ({
+  options: arr(r.o).map((t, k) => ({ text: str(t), ok: k === r.ok, why: praise(k === r.ok ? r.fb : r.no) ?? (k === r.ok ? undefined : 'Pense de novo.'), ...(k === r.ok ? { spoken: opt(r.fb) } : {}) })),
+});
 
 /** A tela já diz "Isso!": o comentário entra sem repetir. */
 function praise(v: unknown): string | undefined {
@@ -456,7 +584,7 @@ export function choiceSpeech(o: ActivityOption): string {
 /** Primeira fala da atividade: entra junto com a narração da tela, para uma não cortar a outra. */
 export function openingSpeech(a: Activity | null): string {
   if (!a) return '';
-  return a.kind === 'choices' ? (a.steps[0].say ?? '') : a.kind === 'line' || a.kind === 'pairs' ? a.rounds[0].say : '';
+  return a.kind === 'choices' ? (a.steps[0].say ?? '') : 'rounds' in a && a.kind !== 'words' ? a.rounds[0].say : 'say' in a ? (a.say ?? '') : '';
 }
 
 // ------------------------------------------------------------------ conversa

@@ -52,8 +52,8 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
 
 ## Consequências
 - Os 4 cursos da Escola do lote atual entram com narração. Os 2 do 1º ano ficam automáticos.
-- **Atividades da Escola (2026-12-17):** `KTAP`, `KSORT`, `KLINE` e `KPAR` falam a pergunta de cada rodada (automático no 1º ano, botão nos demais) e o retorno de cada toque. A primeira pergunta entra na mesma fala da tela, para uma não cortar a outra. Os demais widgets `K*` ainda não têm tela.
-- A web não tem narração (só o app).
+- **Atividades da Escola (2026-12-17):** todas as atividades `K*` falam a pergunta de cada rodada (automático no 1º ano, botão nos demais) e o retorno de cada toque. A primeira pergunta entra na mesma fala da tela, para uma não cortar a outra.
+- A web não tem narração (só o app). Exceção: no ditado (`KSYL` com `dit`) e nas vogais (`KVOG`), em que ouvir é a própria atividade, o toque fala pela voz do navegador (`apps/web/src/lib/speak.ts`). Sem voz disponível (ou com a narração desligada no app), o ditado mostra a figura.
 - A voz depende do aparelho: varia entre celulares e, sem voz pt-BR instalada, pode não sair som.
 - **Custo estimado da voz neural** (US$ 16 por milhão de caracteres, uma vez por frase, com cache por hash):
   - Escola atual: cerca de 57 mil caracteres, menos de US$ 1;

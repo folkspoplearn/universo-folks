@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import {
   answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece,
   startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight,
-  type Activity, type BreatheActivity, type ChoicesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
+  type Activity, type BreatheActivity, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
 } from '@folks/shared';
 import { Button, Progress, cx } from './ui';
 import { Bubble } from './scene';
 import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
+import { Note, option, type P } from './activity-ui';
+import { SchoolGamePlayer } from './school-games';
+import { canSpeak, speak } from '@/lib/speak';
 
-/** onEnd avisa cada vez que a atividade chega ao fim: true = concluída; false = terminou sem atingir a meta (dá para tentar de novo). */
-type P<T> = { a: T; onEnd: (ok: boolean) => void };
+export { Note };
 
 /** Atividade da tela ou simulador da prática. A regra vem pronta do pacote compartilhado (activity.ts). */
 export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd: (ok: boolean) => void }) {
@@ -29,6 +31,8 @@ export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd:
     case 'line': return <Line a={activity} onEnd={onEnd} />;
     case 'pairs': return <Pairs a={activity} onEnd={onEnd} />;
     case 'sheet': return <SheetPlayer task={activity.task} onEnd={onEnd} />;
+    case 'clues': return <Clues a={activity} onEnd={onEnd} />;
+    default: return <SchoolGamePlayer a={activity} onEnd={onEnd} />;
   }
 }
 
@@ -44,18 +48,7 @@ export function QuickCheck({ check, onEnd }: { check: ReturnType<typeof checkAct
   );
 }
 
-export function Note({ tone, title, children }: { tone: Tone | 'info'; title?: string; children?: React.ReactNode }) {
-  const c = { g: 'border-green/40 bg-green/10', m: 'border-amber/40 bg-amber/10', b: 'border-red/40 bg-red/10', info: 'border-line bg-white/5' }[tone];
-  const t = { g: 'text-green', m: 'text-amber', b: 'text-red', info: 'text-ink' }[tone];
-  return (
-    <div role="status" className={cx('mt-4 rounded-2xl border px-4 py-3 text-sm', c)}>
-      {title && <div className={cx('font-extrabold', t)}>{title}</div>}
-      {children && <div className="leading-relaxed">{children}</div>}
-    </div>
-  );
-}
 const Again = ({ onClick }: { onClick: () => void }) => <Button variant="ghost" className="mt-4" onClick={onClick}>Tentar de novo</Button>;
-const option = 'rounded-2xl border px-4 py-3 font-bold transition disabled:cursor-default';
 
 function Choices({ a, onEnd }: P<ChoicesActivity>) {
   const [s, setS] = useState(startChoices);
@@ -88,7 +81,8 @@ function Choices({ a, onEnd }: P<ChoicesActivity>) {
       </div>
       {step.heard && step.heard.length > 0 && <ul className="mt-3 flex flex-col gap-2" aria-label="O que o cliente disse">{step.heard.map((h, k) => <li key={k} className="w-fit rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2 text-sm font-bold">{h}</li>)}</ul>}
       {step.quote && <p className="mt-2 rounded-2xl bg-white/5 px-4 py-3 font-bold italic">{step.quote}</p>}
-      {step.board && <div className="my-4"><BoardView b={step.board} /></div>}
+      {step.message && <Phone m={step.message} reply={settled ? chosen?.text : undefined} />}
+      {step.board && <div className="my-4"><BoardView b={settled && step.solved ? step.solved : step.board} /></div>}
       {step.item && <div className={cx('mx-auto my-4 flex w-fit max-w-full items-center justify-center rounded-3xl border border-line bg-white/5 px-6 py-5 text-center text-2xl font-extrabold', settled && 'border-green bg-green/10')}><TokenView t={step.item} size={110} /></div>}
       {step.text && <p className={cx('mt-2 font-bold', step.item ? 'text-center text-muted' : 'text-lg')}>{step.text}</p>}
       {step.before !== undefined && <p className="mt-1 text-sm text-muted">{step.before < 0 ? `Gastou ${-step.before}% da bateria.` : `Recarregou ${step.before}%.`} O que você faz agora?</p>}
@@ -99,8 +93,8 @@ function Choices({ a, onEnd }: P<ChoicesActivity>) {
           const good = on && (a.mode === 'right' ? o.ok : (o.delta ?? 0) > 0 || o.ok);
           return (
             <button key={k} disabled={wrong || settled} aria-pressed={on} onClick={() => pick(k)}
-              className={cx(option, step.inline ? 'flex-1 text-center' : !step.cards && 'text-left', step.cards && 'flex min-h-20 items-center justify-center text-center text-xl', good ? 'border-green bg-green/15' : wrong || (on && settled) ? 'border-red/60 bg-red/10' : 'border-line bg-bg-2 text-muted enabled:hover:border-amber/50 disabled:opacity-40')}>
-              {o.token ? <TokenView t={o.token} size={88} /> : o.text}
+              className={cx(option, step.inline ? cx(!step.flow && 'flex-1', 'text-center') : !step.cards && 'text-left', step.cards && 'flex min-h-20 items-center justify-center text-center text-xl', good ? 'border-green bg-green/15' : wrong || (on && settled) ? 'border-red/60 bg-red/10' : 'border-line bg-bg-2 text-muted enabled:hover:border-amber/50 disabled:opacity-40')}>
+              {o.board ? <span role="img" aria-label={o.text}><BoardView b={o.board} /></span> : o.token ? <TokenView t={o.token} size={88} /> : o.text}
             </button>
           );
         })}
@@ -111,6 +105,16 @@ function Choices({ a, onEnd }: P<ChoicesActivity>) {
       {built && <div className="mt-4 rounded-2xl border border-amber/40 bg-amber/10 px-4 py-3">{built.label && <div className="text-xs font-extrabold uppercase text-amber">{built.label}</div>}<p className="font-bold">{built.text}</p></div>}
       {settled && step.after && <p className="mt-3 text-sm text-muted">{step.after}</p>}
       {settled && !closes && <Button className="mt-4" onClick={() => go(nextChoice(a, s))}>{last ? 'Ver como ficou' : (a.nextLabel ?? 'Próximo')}</Button>}
+    </div>
+  );
+}
+
+/** Celular com a mensagem que chegou e, depois de resolver, a resposta. */
+function Phone({ m, reply }: { m: NonNullable<ChoiceStep['message']>; reply?: string }) {
+  return (
+    <div className="mx-auto my-4 w-full max-w-xs rounded-3xl border-4 border-[#374151] bg-[#111827] p-3 text-white">
+      <div className="flex items-center gap-2 border-b border-white/10 pb-2"><span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#374151] font-extrabold"><TokenView t={m.avatar} size={30} /></span><span className="min-w-0"><b className="block text-sm">{m.from}</b><span className="block text-xs text-[#9ca3af]">{m.sub}</span></span></div>
+      <div className="flex flex-col gap-2 py-3">{m.lines.map((l, k) => <p key={k} className="w-fit max-w-[88%] break-words rounded-2xl rounded-bl-sm bg-[#1f2937] px-3 py-2 text-sm">{l}</p>)}{reply && <p className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-[#166534] px-3 py-2 text-sm">{reply}</p>}</div>
     </div>
   );
 }
@@ -214,8 +218,8 @@ function Line({ a, onEnd }: P<LineActivity>) {
   return (
     <div>
       <div className="flex justify-between gap-3 text-xs font-extrabold uppercase tracking-wide text-muted"><span>Toque na ordem certa</span>{a.rounds.length > 1 && <span>{s.r + 1}/{a.rounds.length}</span>}</div>
-      {r.board && <div className="my-4"><BoardView b={r.board} /></div>}
-      <p className="mt-2 text-lg font-bold">{withoutMarks(r.say)}</p>
+      {r.dictation && !done && canSpeak() ? <div className="my-4 flex justify-center"><Button onClick={() => speak(r.dictation!)}>🔊 Ouvir a palavra</Button></div> : r.board && <div className="my-4"><BoardView b={r.board} /></div>}
+      <p className="mt-2 text-lg font-bold">{withoutMarks(r.text ?? r.say)}</p>
       <ol aria-label="Sua ordem" className="mt-4 flex flex-wrap gap-2">
         {r.answer.map((t, i) => {
           const on = i < s.placed.length;
@@ -294,22 +298,33 @@ function Words({ a, onEnd }: P<WordsActivity>) {
 
 function Flip({ a, onEnd }: P<FlipActivity>) {
   const [open, setOpen] = useState<number[]>([]);
-  function flip(k: number) { if (open.includes(k)) return; const n = [...open, k]; setOpen(n); if (n.length === a.cards.length) onEnd(true); }
+  function flip(k: number) { if (open.includes(k)) { if (a.cards[k].say) speak(a.cards[k].say!); return; } const n = [...open, k]; setOpen(n); const voice = a.cards[k].say; if (voice) speak(voice); if (n.length === a.cards.length) onEnd(true); }
   return (
     <div>
-      <p className="text-sm text-muted">Toque em cada cartão para ver o outro lado. {open.length}/{a.cards.length}</p>
+      <p className="text-sm text-muted">{a.say ? withoutMarks(a.say) : 'Toque em cada cartão para ver o outro lado.'} {open.length}/{a.cards.length}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {a.cards.map((c, k) => {
           const on = open.includes(k);
           return (
             <button key={k} onClick={() => flip(k)} aria-expanded={on} className={cx(option, 'min-h-24 text-left', on ? 'border-green/50 bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}>
               {a.labels && <span className="block text-xs uppercase text-muted">{a.labels[0]}</span>}
-              <span className={cx(on && 'text-sm text-muted')}>{c.front}</span>
-              {on && <span className="mt-2 block border-t border-line pt-2">{a.labels && <span className="block text-xs uppercase text-green">{a.labels[1]}</span>}{c.back}{c.note && <span className="block text-sm text-muted">{c.note}</span>}</span>}
+              <span className={c.token ? 'text-4xl font-extrabold' : cx(on && 'text-sm text-muted')}>{c.front}</span>
+              {on && <span className="mt-2 block border-t border-line pt-2">{a.labels && <span className="block text-xs uppercase text-green">{a.labels[1]}</span>}{c.token && <TokenView t={c.token} size={72} />}{c.back}{c.note && <span className="block text-sm text-muted">{c.note}</span>}</span>}
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Investigar todas as pistas e depois responder. */
+function Clues({ a, onEnd }: P<CluesActivity>) {
+  const [ready, setReady] = useState(false);
+  return (
+    <div className="flex flex-col gap-6">
+      <Flip a={a.clues} onEnd={() => setReady(true)} />
+      {ready && <Choices a={a.question} onEnd={onEnd} />}
     </div>
   );
 }

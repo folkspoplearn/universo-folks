@@ -18,6 +18,12 @@ const LOOK = {
   paper: { size: 17, color: '#3b2300', box: { backgroundColor: '#fff8d6', borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, minWidth: 190 } },
   op: { size: 28, color: colors.amber, box: undefined },
   small: { size: 12, color: colors.muted, box: undefined },
+  big: { size: 68, color: colors.amber, box: undefined },
+} as const;
+const BALLOON = {
+  talk: { name: 'fala', box: { borderRadius: 14, borderWidth: 2, borderColor: DARK } },
+  think: { name: 'pensamento', box: { borderRadius: 24, borderWidth: 2, borderStyle: 'dotted', borderColor: DARK } },
+  shout: { name: 'grito', box: { borderRadius: 3, borderWidth: 3, borderColor: '#c4261d' } },
 } as const;
 const NEST = [colors.blue, colors.amber, colors.green];
 const center = { alignItems: 'center', justifyContent: 'center' } as const;
@@ -71,6 +77,19 @@ export function BoardView({ b }: { b: Board }) {
     case 'table':
       return <View style={{ alignSelf: 'center' }}>{b.rows.map((r, k) => <View key={k} style={{ flexDirection: 'row' }}>{r.map((c, j) => <View key={j} style={{ minWidth: 90, borderWidth: 1, borderColor: colors.cardBorder, paddingHorizontal: 12, paddingVertical: 5 }}><Text weight="black">{c}</Text></View>)}</View>)}</View>;
     case 'color': return <View style={{ alignSelf: 'center', width: 90, height: 90, borderRadius: 20, borderWidth: 3, borderColor: '#fff', backgroundColor: b.color }} />;
+    case 'comic':
+      return (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {b.panels.map((p, k) => (
+            <View key={k} style={{ flex: 1, minHeight: 170, justifyContent: 'space-between', gap: 6, overflow: 'hidden', borderRadius: 12, borderWidth: 2, borderColor: DARK, backgroundColor: '#dff1ff' }}>
+              {!!p.caption && <View style={{ backgroundColor: '#ffd23d', padding: 3 }}><Text weight="black" size={10} style={{ color: DARK, textAlign: 'center' }}>{p.caption}</Text></View>}
+              {!!p.balloon && <View accessible accessibilityLabel={`${BALLOON[p.shape].name}: ${p.balloon}`} style={[{ margin: 4, backgroundColor: p.blank ? '#ffe08a' : '#fff', paddingHorizontal: 5, paddingVertical: 6 }, BALLOON[p.shape].box]}><Text weight="black" size={p.blank ? 20 : 11} style={{ color: DARK, textAlign: 'center' }}>{p.balloon}</Text></View>}
+              {!!p.sound && <Text weight="black" size={15} style={{ color: '#c4261d', textAlign: 'center', transform: [{ rotate: '-6deg' }] }}>{p.sound}</Text>}
+              <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 'auto' }}>{p.who.map((t, j) => <TokenView key={j} t={t} size={p.who.length > 1 ? 44 : 62} />)}</View>
+            </View>
+          ))}
+        </View>
+      );
     case 'nest': {
       const level = (k: number): React.ReactNode => (k >= b.names.length ? null : <View style={{ borderRadius: 14, borderWidth: 2, borderColor: NEST[k % 3], backgroundColor: k === b.on ? 'rgba(255,255,255,0.15)' : undefined, padding: 8, gap: 6 }}><Text weight="black" style={{ textAlign: 'center' }}>{b.names[k]}</Text>{level(k + 1)}</View>);
       return <View style={{ alignSelf: 'center', width: 270, maxWidth: '100%' }}>{level(0)}</View>;

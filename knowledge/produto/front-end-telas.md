@@ -94,8 +94,8 @@ Início, cursos, planeta, trilha, **vídeo do Vimeo**, aula em telas e prática 
 ## Ainda não feito (próximas entregas)
 - **Web e app:** desafio final (certificação). **App:** prática gerada de tabuada e porcentagem (a de música e microfone já existe). **Web:** toca o som das questões ("Ouvir"); aula de som, microfone e prática gerada ainda não.
 - **App:** fotografia com câmera (metodologia `photo_capture`) ainda em breve.
-- **Ambos:** os widgets do Empresarial e os simuladores da prática funcionam (2026-12-16). Na Escola, os quatro formatos principais (tocar, separar, ordenar e formar pares: 94% das atividades) funcionam desde 2026-12-17. Os raros da Escola, os de Música e os sliders (`SIM`, `EXPLORE`...) mostram "chega em breve". Lista em `tipos-de-questao-e-widgets.md`.
-- **Ambos:** widgets raros da Escola, os de Música e de sliders, simuladores desses cursos e prática infinita com geradores.
+- **Ambos:** os widgets do Empresarial e os simuladores da prática funcionam (2026-12-16). Na Escola, todas as atividades funcionam desde 2026-12-17. Os widgets de Música e os sliders (`EXPLORE` e os `SIM` fora da conta de luz) mostram "chega em breve". Lista em `tipos-de-questao-e-widgets.md`.
+- **Ambos:** widgets de Música e de sliders, simuladores desses cursos e prática infinita com geradores.
 - **App:** compra do Premium nas lojas: falta instalar o `react-native-purchases`, criar os produtos na App Store e no Google Play, preencher `appleProductId`/`googleProductId` nos preços e gerar um build de desenvolvimento (o Expo Go não faz compra). Hangar e Premium ainda não existem na web.
 - **Contas:** "esqueci minha senha", aceitar convite e nova senha (o cadastro grátis já existe no app). Hoje o e-mail de convite aponta para `APP_URL/convite` (padrão `localhost:5173`, da v0) e a web não tem `/convite` nem `/nova-senha`: quem é convidado não consegue concluir o cadastro pela web nova.
 - **Gestão:** editor de texto das telas e questões no painel (hoje o conteúdo vem do Claude/importação), "ver como" empresa/colaborador, B2G detalhado.

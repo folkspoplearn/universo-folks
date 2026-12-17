@@ -102,7 +102,7 @@ export function validateBundle(b: Bundle, rep: Reporter): Bundle | null {
           if (l.type === 'LESSON') {
             l.slides.forEach((sl, si) => {
               const sp = `${lp}.slides[${si}]`;
-              if (sl.widget && !KNOWN_WIDGETS.includes(sl.widget.type)) rep.warn(`${sp}.widget`, 'widget.unknown', `Widget "${sl.widget.type}" ainda não existe no app (exige desenvolvimento)`);
+              if (sl.widget && (!KNOWN_WIDGETS.includes(sl.widget.type) || (sl.widget.type === 'SIM' && sl.widget.sim !== 'e_kwh'))) rep.warn(`${sp}.widget`, 'widget.unknown', `Widget "${sl.widget.type}" ainda não existe no app (exige desenvolvimento)`);
               if (sl.check) checkQuestion(sl.check, `${sp}.check`, rep);
             });
           }
