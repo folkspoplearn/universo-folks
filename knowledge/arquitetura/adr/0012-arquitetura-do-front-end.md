@@ -35,6 +35,7 @@ Há quatro perfis, que chegam da API como **contexto ativo** no login (ADR 0002)
 2. **Sessão:**
    - **Web:** o refresh token **nunca fica acessível ao JavaScript**. Rotas do próprio Next (`/api/sessao/*`) chamam a API e guardam o refresh num cookie `httpOnly; Secure; SameSite=Lax`. O navegador recebe só o access token, que fica em memória, e chama a API direto com Bearer (CORS já configurado em `CORS_ORIGINS`).
    - **App:** refresh no Keychain/Keystore (`expo-secure-store`), access em memória.
+   - **Rotação com tolerância (2026-12-16):** o refresh token trocado vence em 60 s (`REFRESH_GRACE_MS`) em vez de morrer na hora, e só é trocado depois de o novo ser emitido. Custo aceito: um token antigo copiado serve por até 60 s a mais.
 3. **Rotas por perfil (web):**
    - `/entrar` e `/contexto` (escolher entre Master, empresa ou Individual quando houver mais de um);
    - `/master/*` (MASTER), `/empresa/*` (ADMIN B2B) e `/estudar/*` (colaborador e aluno);

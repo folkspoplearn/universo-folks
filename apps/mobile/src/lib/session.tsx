@@ -38,7 +38,7 @@ class TokenBox {
   set = (t: string | null) => { this.value = t; };
 }
 
-/** Uma renovação por vez: a API faz rotação do refresh token (ver web/lib/session.tsx). */
+/** Uma renovação por vez: a API faz rotação do refresh token, com tolerância de 60 s (ver web/lib/session.tsx). */
 let inflight: Promise<TokenPair | null> | null = null;
 function renew(): Promise<TokenPair | null> {
   return (inflight ??= (async () => {
@@ -127,6 +127,7 @@ function SessionProvider({ children, onReset }: { children: React.ReactNode; onR
         await apply(p);
       },
       logout: async () => {
+        await inflight?.catch(() => undefined); // a renovação a caminho gravaria o token de novo depois do Sair
         const rt = await refreshStore.get();
         if (rt) await auth.logout(rt).catch(() => undefined);
         await refreshStore.clear();

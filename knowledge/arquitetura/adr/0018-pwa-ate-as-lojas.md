@@ -36,7 +36,7 @@ Faltava o que torna a versão web instalável e utilizável como app: manifesto,
   - Está em todo `Screen` com rolagem. Fica desligado no login, no cadastro e no player da etapa (`refresh={false}`).
   - Ao soltar: busca de novo as consultas da tela e confere se saiu versão nova do app (`checkAppUpdate`): se saiu, espera o service worker novo e recarrega a página.
 - **Sessão na web:** o refresh token vai para o `localStorage` (antes era o `sessionStorage`, e o iPhone pedia login a cada abertura do app instalado). O que existia no `sessionStorage` é migrado uma vez. Mitigações:
-  - rotação do refresh a cada uso;
+  - rotação do refresh a cada uso (o anterior vale só mais 60 s);
   - access token curto e só em memória;
   - nenhum script de terceiros na página (o Vimeo roda em iframe);
   - "Sair" apaga o token.

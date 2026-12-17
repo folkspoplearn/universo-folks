@@ -34,9 +34,9 @@ interface SessionValue {
 const Ctx = createContext<SessionValue | null>(null);
 
 /**
- * Uma renovação por vez na página inteira. A API faz ROTAÇÃO do refresh token: duas renovações
- * simultâneas com o mesmo cookie fazem a segunda ser recusada e derrubam a sessão
- * (acontece com o StrictMode montando o efeito duas vezes, ou com chamadas em paralelo).
+ * Uma renovação por vez na página inteira (StrictMode e chamadas em paralelo). A API faz ROTAÇÃO do
+ * refresh token e aceita o já trocado por 60 s: é o que cobre recarregar a página com a renovação a
+ * caminho e duas abas abertas. Aqui evitamos as renovações repetidas dentro da mesma página.
  */
 let refreshInFlight: Promise<SessionData> | null = null;
 const refreshSession = () => (refreshInFlight ??= bff('').finally(() => { refreshInFlight = null; }));
@@ -147,7 +147,8 @@ function SessionProvider({ children, onReset }: { children: React.ReactNode; onR
       },
       joinCompany: async (code) => { const d = await bff('/empresa', { code }, token.get()); onReset(); apply(d); return d; },
       retry: () => setAttempt((n) => n + 1),
-      logout: async () => { setEndedByUser(true); await bff('/sair').catch(() => undefined); onReset(); apply(null); },
+      // espera a renovação a caminho: se ela chegasse depois do Sair, gravaria o cookie de novo
+      logout: async () => { setEndedByUser(true); await refreshInFlight?.catch(() => undefined); await bff('/sair').catch(() => undefined); onReset(); apply(null); },
       switchContext: async (mode, tenantId) => { const d = await bff('/contexto', { mode, tenantId }, token.get()); onReset(); apply(d); return d; },
     }),
     [status, data, endedByUser, api, apply, onReset, token],

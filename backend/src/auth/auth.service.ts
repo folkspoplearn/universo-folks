@@ -28,6 +28,12 @@ interface ClientInfo {
   ip?: string;
 }
 
+/**
+ * Tolerância da rotação: o refresh token já trocado ainda vale por este tempo. Sem ela, recarregar a
+ * página enquanto a resposta está a caminho (o navegador não recebe o token novo) desloga a pessoa.
+ */
+export const REFRESH_GRACE_MS = 60_000;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -107,19 +113,35 @@ export class AuthService {
     });
     if (!row || row.revokedAt || row.expiresAt < new Date()) throw new UnauthorizedException('Refresh token inválido');
     if (row.user.status !== 'ACTIVE' || row.user.deletedAt) throw new UnauthorizedException('Usuário desativado');
-    // rotação: o token usado é revogado
-    await this.prisma.refreshToken.update({ where: { id: row.id }, data: { revokedAt: new Date() } });
-
     let ctx = (row.context as unknown as Ctx | null) ?? { mode: 'B2C' };
     const contexts = await this.availableContexts(row.userId);
     if (!contexts.some((c) => c.mode === ctx.mode && c.tenantId === ctx.tenantId)) ctx = this.defaultContext(contexts);
-    return this.issue(row.user, ctx, client);
+    const pair = await this.issue(row.user, ctx, client);
+
+    // rotação: só DEPOIS de emitir o novo (se a emissão falhar, o token da pessoa continua valendo).
+    // O usado passa a vencer em REFRESH_GRACE_MS; reusar na tolerância não estica o prazo.
+    // revokedAt fica nulo de propósito: sair e trocar a senha também derrubam o token em tolerância.
+    const graceEnd = new Date(Date.now() + REFRESH_GRACE_MS);
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: { id: row.id, revokedAt: null },
+      data: { expiresAt: row.expiresAt < graceEnd ? row.expiresAt : graceEnd },
+    });
+    if (!count) {
+      // saiu ou trocou a senha no meio da renovação: o token novo não pode sobreviver
+      await this.prisma.refreshToken.updateMany({ where: { tokenHash: sha256(pair.refreshToken) }, data: { revokedAt: new Date() } });
+      throw new UnauthorizedException('Refresh token inválido');
+    }
+    return pair;
   }
 
   async logout(refreshToken: string) {
+    const now = new Date();
+    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refreshToken) }, select: { id: true, userId: true } });
+    if (!row) return { ok: true };
+    // junto com o token atual, derruba os já trocados que ainda estão na tolerância da rotação
     await this.prisma.refreshToken.updateMany({
-      where: { tokenHash: sha256(refreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
+      where: { userId: row.userId, revokedAt: null, OR: [{ id: row.id }, { expiresAt: { lte: new Date(now.getTime() + REFRESH_GRACE_MS) } }] },
+      data: { revokedAt: now },
     });
     return { ok: true };
   }

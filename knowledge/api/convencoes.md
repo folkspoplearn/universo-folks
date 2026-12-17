@@ -3,7 +3,7 @@
 > tags: api, rest, convenções, erros, paginação, autenticação, rotas
 
 - Prefixo `/api`; exceções: `/mcp` e `/health`. Swagger em `/docs`.
-- **Auth:** `Authorization: Bearer <access token>` (15 min); refresh em `/api/auth/refresh` com rotação. Token pessoal `fk_pat_...` só para o MCP.
+- **Auth:** `Authorization: Bearer <access token>` (15 min); refresh em `/api/auth/refresh` com rotação e **tolerância de 60 s**: o token já trocado ainda renova por 60 s (recarregar a página no meio, duas abas); reusar não estica o prazo; sair, trocar a senha e desativar a conta o derrubam na hora. Token pessoal `fk_pat_...` só para o MCP.
 - **Rotas por perfil:**
   - `/api/master/*` (MASTER);
   - `/api/companies/{me|tenantId}/*` (ADMIN usa `me`, MASTER usa o id);
