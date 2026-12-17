@@ -91,3 +91,15 @@ const right = (a, i) => a.steps[i].options.findIndex((o) => o.ok);
     const known = line.split(',').map((x) => x.trim().replace(/'/g, ''));
     strict_1.default.deepEqual(known.sort(), src_1.ACTIVITY_TYPES.filter((t) => t !== 'EXCEL' && t !== 'DIALOG').sort());
 });
+(0, node_test_1.test)('Inglês: frases e pronomes tocam a voz em inglês, sem ler a barra', () => {
+    const a = (0, src_1.activityOf)({ type: 'PHRASE', list: [['It is a car.', 'É um carro.'], ["Yes, she did. / No, she didn't.", 'Sim. / Não.'], ['', 'vazia']] });
+    strict_1.default.ok(a?.kind === 'listen');
+    strict_1.default.equal(a.layout, 'list');
+    strict_1.default.equal(a.items.length, 2);
+    strict_1.default.equal(a.items[1].text, "Yes, she did. / No, she didn't.");
+    strict_1.default.deepEqual((0, src_1.listenSound)(a.items[1]), { kind: 'TTS', lang: 'en-US', text: "Yes, she did. No, she didn't." });
+    const p = (0, src_1.activityOf)({ type: 'PRON' });
+    strict_1.default.ok(p?.kind === 'listen' && p.layout === 'grid');
+    strict_1.default.deepEqual(p.items.map((i) => i.text), ['I', 'you', 'he', 'she', 'it', 'we', 'they']);
+    strict_1.default.equal((0, src_1.activityOf)({ type: 'PHRASE', list: [] }), null);
+});

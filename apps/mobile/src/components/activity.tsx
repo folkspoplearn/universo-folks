@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import {
   answerDialog, builtText, choiceSettled, choiceSpeech, colors, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece, radius, speakable,
-  startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight, type checkActivityOf,
-  type Activity, type BreatheActivity, type Board, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Token, type Tone, type WordsActivity,
+  listenSound, startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight, type checkActivityOf,
+  type Activity, type BreatheActivity, type Board, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type ListenActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Token, type Tone, type WordsActivity,
 } from '@folks/shared';
 import { Button, Progress, Text, s as ui } from './ui';
 import { Bubble } from './scene';
+import { playSound, stopSound } from '@/lib/sound';
 import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
 import { Note, RoundHeader, Tile, useVoice, type P, type Voice } from './activity-ui';
@@ -30,6 +31,7 @@ export function ActivityPlayer({ activity, onEnd, narrator }: { activity: Activi
     case 'line': return <Line a={activity} onEnd={onEnd} narrator={narrator} />;
     case 'pairs': return <Pairs a={activity} onEnd={onEnd} narrator={narrator} />;
     case 'sheet': return <SheetPlayer task={activity.task} onEnd={onEnd} />;
+    case 'listen': return <Listen a={activity} onEnd={onEnd} />;
     case 'clues': return <Clues a={activity} onEnd={onEnd} />;
     default: return <SchoolGamePlayer a={activity} onEnd={onEnd} narrator={narrator} />;
   }
@@ -342,6 +344,41 @@ function Flip({ a, onEnd, narrator }: P<FlipActivity> & Voice) {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Tocar em cada frase para ouvir em inglês; tocar de novo repete. Ouvir é a atividade: não depende da narração do curso. */
+function Listen({ a, onEnd }: P<ListenActivity>) {
+  const [heard, setHeard] = useState<number[]>([]);
+  useEffect(() => stopSound, []);
+  const grid = a.layout === 'grid';
+  const done = heard.length === a.items.length;
+  function tap(k: number) {
+    void playSound(listenSound(a.items[k]));
+    if (heard.includes(k)) return;
+    const n = [...heard, k];
+    setHeard(n);
+    if (n.length === a.items.length) onEnd(true);
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <Text tone="muted" size={14}>{done ? a.end : a.say} {heard.length}/{a.items.length}</Text>
+      <View style={{ gap: 10, ...(grid ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+        {a.items.map((it, k) => {
+          const on = heard.includes(k);
+          const meaning = grid && !on ? 'toque' : it.meaning;
+          return (
+            <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${it.text} (${meaning})`} accessibilityHint="Toque para ouvir em inglês" onPress={() => tap(k)} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: on ? `${colors.green}80` : colors.cardBorder, backgroundColor: on ? `${colors.green}1a` : colors.bgElevated, padding: 14, gap: 12, flexDirection: 'row', alignItems: 'center', ...(grid ? { flexBasis: '45%', flexGrow: 1, minHeight: 88, justifyContent: 'center' } : {}) }}>
+              {!grid && <Text size={18}>🔊</Text>}
+              <View style={{ flexShrink: 1, gap: 2 }}>
+                <Text weight="bold" size={grid ? 20 : 17} style={grid ? { textAlign: 'center' } : undefined}>{it.text}</Text>
+                <Text tone="muted" size={13} style={grid ? { textAlign: 'center' } : undefined}>{meaning}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

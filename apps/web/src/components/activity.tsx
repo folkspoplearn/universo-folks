@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece,
-  startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight,
-  type Activity, type BreatheActivity, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
+  listenSound, startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight,
+  type Activity, type BreatheActivity, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type ListenActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
 } from '@folks/shared';
 import { Button, Progress, cx } from './ui';
 import { Bubble } from './scene';
@@ -12,7 +12,7 @@ import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
 import { Note, option, type P } from './activity-ui';
 import { SchoolGamePlayer } from './school-games';
-import { canSpeak, speak } from '@/lib/speak';
+import { canSpeak, speak, speakIn, stopSpeaking } from '@/lib/speak';
 
 export { Note };
 
@@ -31,6 +31,7 @@ export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd:
     case 'line': return <Line a={activity} onEnd={onEnd} />;
     case 'pairs': return <Pairs a={activity} onEnd={onEnd} />;
     case 'sheet': return <SheetPlayer task={activity.task} onEnd={onEnd} />;
+    case 'listen': return <Listen a={activity} onEnd={onEnd} />;
     case 'clues': return <Clues a={activity} onEnd={onEnd} />;
     default: return <SchoolGamePlayer a={activity} onEnd={onEnd} />;
   }
@@ -314,6 +315,42 @@ function Flip({ a, onEnd }: P<FlipActivity>) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Tocar em cada frase para ouvir em inglês; tocar de novo repete. Sem voz no navegador, a leitura continua valendo. */
+function Listen({ a, onEnd }: P<ListenActivity>) {
+  const [heard, setHeard] = useState<number[]>([]);
+  useEffect(() => stopSpeaking, []);
+  const grid = a.layout === 'grid';
+  const done = heard.length === a.items.length;
+  function tap(k: number) {
+    const sound = listenSound(a.items[k]);
+    speakIn(sound.lang, sound.text);
+    if (heard.includes(k)) return;
+    const n = [...heard, k];
+    setHeard(n);
+    if (n.length === a.items.length) onEnd(true);
+  }
+  return (
+    <div>
+      <p className="text-sm text-muted" role="status">{done ? a.end : a.say} {heard.length}/{a.items.length}</p>
+      <div className={cx('mt-3 grid gap-3', grid && 'grid-cols-2 sm:grid-cols-4')}>
+        {a.items.map((it, k) => {
+          const on = heard.includes(k);
+          return (
+            <button key={k} onClick={() => tap(k)} className={cx(option, grid ? 'min-h-24 flex-col justify-center text-center' : 'text-left', 'flex items-center gap-3', on ? 'border-green/50 bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}>
+              {!grid && <span aria-hidden>🔊</span>}
+              <span className="min-w-0">
+                <span lang="en" className={cx('block font-bold', grid ? 'text-xl' : 'text-lg')}>{it.text}</span>
+                <span className="block text-sm text-muted">{grid && !on ? 'toque' : it.meaning}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {heard.length > 0 && !canSpeak() && <p className="mt-3 text-sm text-muted">Este navegador não tem voz em inglês. Leia as frases e toque em cada uma para continuar.</p>}
     </div>
   );
 }

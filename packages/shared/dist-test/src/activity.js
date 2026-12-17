@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.kanbanFinished = exports.startKanban = exports.wordsRight = exports.nextPairs = exports.pairsRoundDone = exports.startPairs = exports.lineHint = exports.nextLine = exports.lineRoundDone = exports.startLine = exports.orderFinished = exports.startOrder = exports.dialogEnd = exports.startDialog = exports.choiceSettled = exports.startChoices = exports.ACTIVITY_TYPES = exports.steadyShuffle = void 0;
+exports.kanbanFinished = exports.startKanban = exports.wordsRight = exports.nextPairs = exports.pairsRoundDone = exports.startPairs = exports.lineHint = exports.nextLine = exports.lineRoundDone = exports.startLine = exports.orderFinished = exports.startOrder = exports.dialogEnd = exports.startDialog = exports.choiceSettled = exports.startChoices = exports.ACTIVITY_TYPES = exports.listenSound = exports.steadyShuffle = void 0;
 exports.activityOf = activityOf;
 exports.simulatorActivityOf = simulatorActivityOf;
 exports.checkActivityOf = checkActivityOf;
@@ -28,6 +28,16 @@ const mix = (o, seed) => (0, raw_1.steadyShuffle)(o, seed + o.map((x) => x.text)
 /** [textos], [motivos] e a posição da certa */
 const optionsOf = (texts, whys, right = 0) => (0, raw_1.arr)(texts).map((t, k) => ({ text: (0, raw_1.str)(t), ok: k === right, why: (0, raw_1.opt)((0, raw_1.arr)(whys)[k]) }));
 const choices = (a) => a.steps.length && a.steps.every((s) => s.options.length > 1 && s.options.every((o) => o.text)) ? { kind: 'choices', mode: 'right', ...a } : null;
+const LISTEN_LANG = 'en-US';
+/** Som do cartão: sempre a voz em inglês. */
+const listenSound = (i) => ({ kind: 'TTS', lang: LISTEN_LANG, text: i.voice });
+exports.listenSound = listenSound;
+const listen = (layout, pairs, say, end) => {
+    // "Yes, she did. / No, she didn't.": a barra separa na tela, mas a voz não pode ler "slash"
+    const items = pairs.map(raw_1.arr).map((p) => ({ text: (0, raw_1.str)(p[0]), meaning: (0, raw_1.str)(p[1]), voice: (0, raw_1.str)(p[0]).replace(/\s*\/\s*/g, ' ') })).filter((i) => i.text && i.meaning);
+    return items.length ? { kind: 'listen', layout, say, end, items } : null;
+};
+const PRONOUNS = [['I', 'eu'], ['you', 'você'], ['he', 'ele'], ['she', 'ela'], ['it', 'ele / ela (coisa ou animal)'], ['we', 'nós'], ['they', 'eles / elas']];
 /** "Legal, ético, transparente e seguro": as quatro perguntas, na ordem. */
 const ETHICS = ['É legal?', 'É ético?', 'É transparente?', 'É seguro para todos?'];
 const BUILDERS = {
@@ -302,6 +312,9 @@ const BUILDERS = {
         const cards = [['A', 'abelha'], ['E', 'estrela'], ['I', 'ilha'], ['O', 'ovo'], ['U', 'uva']].map(([L, k]) => { const t = (0, board_1.tokenOf)(k); return { front: L, back: t.text.toUpperCase(), token: t, say: `${school_scenes_1.LETTER_NAMES[L]}. ${school_scenes_1.LETTER_NAMES[L]} de ${t.text}.` }; });
         return { kind: 'flip', labels: null, say: (0, raw_1.str)(w.say) || 'Toque em cada letra para ouvir.', cards };
     },
+    // ---- Inglês para adultos
+    PHRASE: (w) => listen('list', (0, raw_1.arr)(w.list), 'Toque nas frases e ouça.', 'Você ouviu todas. Toque de novo para repetir em voz alta.'),
+    PRON: () => listen('grid', PRONOUNS, 'Toque e ouça cada um.', 'Agora você sabe quem é quem.'),
     // ---- 6º ano em diante
     MARK(w) {
         return choices({ title: 'Leia e toque na frase', nextLabel: 'Próximo texto', steps: (0, raw_1.recs)(w.rounds).map((r) => ({

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ACTIVITY_TYPES, activityOf, parseVisual, simulatorActivityOf, answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, metersOf, moveCard, nextChoice, orderFinished, pickChoice, placePiece, startChoices, startDialog, startKanban, startOrder, wordsRight, type ChoicesActivity, type DialogActivity, type KanbanActivity, type OrderActivity, type WordsActivity } from '../src';
+import { ACTIVITY_TYPES, activityOf, parseVisual, simulatorActivityOf, answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, listenSound, metersOf, moveCard, nextChoice, orderFinished, pickChoice, placePiece, startChoices, startDialog, startKanban, startOrder, wordsRight, type ChoicesActivity, type DialogActivity, type KanbanActivity, type OrderActivity, type WordsActivity } from '../src';
 
 const right = (a: ChoicesActivity, i: number) => a.steps[i].options.findIndex((o) => o.ok);
 
@@ -95,4 +95,17 @@ test('a importação conhece os mesmos widgets que a tela desenha', () => {
   const line = readFileSync('../content-ingest/src/schema.ts', 'utf8').match(/KNOWN_WIDGETS = \[([^\]]+)\]/)![1];
   const known = line.split(',').map((x) => x.trim().replace(/'/g, ''));
   assert.deepEqual(known.sort(), ACTIVITY_TYPES.filter((t) => t !== 'EXCEL' && t !== 'DIALOG').sort());
+});
+
+test('Inglês: frases e pronomes tocam a voz em inglês, sem ler a barra', () => {
+  const a = activityOf({ type: 'PHRASE', list: [['It is a car.', 'É um carro.'], ["Yes, she did. / No, she didn't.", 'Sim. / Não.'], ['', 'vazia']] });
+  assert.ok(a?.kind === 'listen');
+  assert.equal(a.layout, 'list');
+  assert.equal(a.items.length, 2);
+  assert.equal(a.items[1].text, "Yes, she did. / No, she didn't.");
+  assert.deepEqual(listenSound(a.items[1]), { kind: 'TTS', lang: 'en-US', text: "Yes, she did. No, she didn't." });
+  const p = activityOf({ type: 'PRON' });
+  assert.ok(p?.kind === 'listen' && p.layout === 'grid');
+  assert.deepEqual(p.items.map((i) => i.text), ['I', 'you', 'he', 'she', 'it', 'we', 'they']);
+  assert.equal(activityOf({ type: 'PHRASE', list: [] }), null);
 });

@@ -94,6 +94,9 @@ export interface PairsRound { title?: string; say: string; left: Token[]; right:
 export interface PairsActivity { kind: 'pairs'; rounds: Array<PairsRound & { match: string[] }> }
 export interface WordsActivity { kind: 'words'; pause: boolean; nextLabel: string; rounds: Array<{ words: string[]; hit: number[]; fb: string; tip?: string }> }
 export interface FlipActivity { kind: 'flip'; labels: [string, string] | null; /** convite, para a narração */ say?: string; cards: Array<{ front: string; back: string; note?: string; token?: Token; /** fala ao virar */ say?: string }> }
+export interface ListenItem { /** em inglês, como aparece */ text: string; meaning: string; /** em inglês, como a voz lê */ voice: string }
+/** Tocar para ouvir em inglês (cursos de idioma). Em `grid`, a tradução só aparece depois do toque. */
+export interface ListenActivity { kind: 'listen'; layout: 'list' | 'grid'; say: string; end: string; items: ListenItem[] }
 /** Investigar as pistas e só então responder. */
 export interface CluesActivity { kind: 'clues'; clues: FlipActivity; question: ChoicesActivity }
 export interface StepsActivity { kind: 'steps'; list: string[] }
@@ -101,7 +104,7 @@ export interface BreatheActivity { kind: 'breathe'; cycles: number; fb?: string 
 export interface ReflectActivity { kind: 'reflect'; title: string; questions: Array<{ label: string; ask: string; example: string }> }
 export interface KanbanActivity { kind: 'kanban'; wip: number; cards: Array<{ text: string; due: string; done: string }>; fb?: string }
 export interface SheetActivity { kind: 'sheet'; task: SheetTask }
-export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity | CluesActivity | SchoolGame;
+export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity | CluesActivity | ListenActivity | SchoolGame;
 
 const mix = (o: ActivityOption[], seed: string) => steadyShuffle(o, seed + o.map((x) => x.text).join('|'));
 /** [textos], [motivos] e a posição da certa */
@@ -109,6 +112,16 @@ const optionsOf = (texts: unknown, whys: unknown, right = 0): ActivityOption[] =
 
 const choices = (a: Omit<ChoicesActivity, 'kind' | 'mode'> & { mode?: ChoicesActivity['mode'] }): ChoicesActivity | null =>
   a.steps.length && a.steps.every((s) => s.options.length > 1 && s.options.every((o) => o.text)) ? { kind: 'choices', mode: 'right', ...a } : null;
+
+const LISTEN_LANG = 'en-US';
+/** Som do cartão: sempre a voz em inglês. */
+export const listenSound = (i: ListenItem) => ({ kind: 'TTS' as const, lang: LISTEN_LANG, text: i.voice });
+const listen = (layout: ListenActivity['layout'], pairs: unknown[], say: string, end: string): ListenActivity | null => {
+  // "Yes, she did. / No, she didn't.": a barra separa na tela, mas a voz não pode ler "slash"
+  const items = pairs.map(arr).map((p) => ({ text: str(p[0]), meaning: str(p[1]), voice: str(p[0]).replace(/\s*\/\s*/g, ' ') })).filter((i) => i.text && i.meaning);
+  return items.length ? { kind: 'listen', layout, say, end, items } : null;
+};
+const PRONOUNS = [['I', 'eu'], ['you', 'você'], ['he', 'ele'], ['she', 'ela'], ['it', 'ele / ela (coisa ou animal)'], ['we', 'nós'], ['they', 'eles / elas']];
 
 /** "Legal, ético, transparente e seguro": as quatro perguntas, na ordem. */
 const ETHICS = ['É legal?', 'É ético?', 'É transparente?', 'É seguro para todos?'];
@@ -383,6 +396,9 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
     const cards = [['A', 'abelha'], ['E', 'estrela'], ['I', 'ilha'], ['O', 'ovo'], ['U', 'uva']].map(([L, k]) => { const t = tokenOf(k); return { front: L, back: t.text.toUpperCase(), token: t, say: `${LETTER_NAMES[L]}. ${LETTER_NAMES[L]} de ${t.text}.` }; });
     return { kind: 'flip', labels: null, say: str(w.say) || 'Toque em cada letra para ouvir.', cards };
   },
+  // ---- Inglês para adultos
+  PHRASE: (w) => listen('list', arr(w.list), 'Toque nas frases e ouça.', 'Você ouviu todas. Toque de novo para repetir em voz alta.'),
+  PRON: () => listen('grid', PRONOUNS, 'Toque e ouça cada um.', 'Agora você sabe quem é quem.'),
   // ---- 6º ano em diante
   MARK(w) {
     return choices({ title: 'Leia e toque na frase', nextLabel: 'Próximo texto', steps: recs(w.rounds).map((r) => ({
