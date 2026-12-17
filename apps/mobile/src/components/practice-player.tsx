@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { QUESTION_TYPE_LABEL, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion, type SceneResult } from '@folks/shared';
+import { QUESTION_TYPE_LABEL, simulatorActivityOf, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion, type SceneResult } from '@folks/shared';
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
 import { NarrationButton } from './sound/narration-button';
 import { useSession } from '@/lib/session';
 import { Button, Card, Progress, Text, s as ui, useScrollTop } from './ui';
 import { QuestionVisual } from './question-visual';
 import { QuestionScene, SceneOutcome } from './scene';
+import { ActivityPlayer, SkipLink } from './activity';
 import type { AstroLook } from './space/astro-art';
 import { Astronaut } from './space/astronaut';
 import { QuestionSound } from './sound/question-sound';
@@ -99,7 +100,7 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
         </View>
         <QuestionScene scene={q.scene} />
         <Text weight="black" size={19} style={{ marginTop: 6 }}>{q.prompt}</Text>
-        <QuestionVisual visual={q.visual} />
+        {!(q.type === 'SIMULATOR' && simulatorActivityOf(q)?.hideVisual) && <QuestionVisual visual={q.visual} />}
         <QuestionSound key={q.id} spec={soundOf(q.audio)} />
         <View style={{ marginTop: 18 }}><QuestionInput key={q.id} q={q} a={a} set={set} /></View>
       </Card>
@@ -178,6 +179,15 @@ export function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | und
     case 'SIMULATOR': {
       const mic = micChallengeOf(q.simulator);
       if (mic) return <MicAnswer challenge={mic} answer={a?.simulator} set={set} />;
+      const activity = simulatorActivityOf(q)?.activity;
+      if (activity) {
+        return (
+          <View style={{ gap: 14 }}>
+            <ActivityPlayer activity={activity} onEnd={(ok) => set({ simulator: { correct: ok } })} />
+            {a?.simulator === undefined && <SkipLink title="Não consegui, seguir sem concluir" onPress={() => set({ simulator: { correct: false } })} />}
+          </View>
+        );
+      }
       return (
         <View style={{ gap: 10 }}>
           <Text tone="muted" size={13}>O simulador “{q.simulator.id}” ainda não está disponível aqui. Fez o desafio? Informe o resultado.</Text>

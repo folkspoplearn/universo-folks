@@ -2,10 +2,11 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { errorMessage, type Slide } from '@folks/shared';
+import { useMemo, useState } from 'react';
+import { activityOf, checkActivityOf, errorMessage, type Slide } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Button, Card, ErrorBox, Loading, PageTitle, Progress } from '@/components/ui';
+import { ActivityPlayer, QuickCheck } from '@/components/activity';
 import { PracticePlayer } from '@/components/practice-player';
 import { VideoPlayer } from '@/components/video-player';
 
@@ -18,7 +19,7 @@ export default function AulaPage() {
   const l = q.data!;
   const back = { href: `/estudar/curso/${l.courseId}`, label: 'Voltar à trilha' };
   if (l.type === 'LESSON' && l.content?.slides?.length) return <><PageTitle back={back} title={l.title} /><SlidesPlayer lessonId={l.id} courseId={l.courseId} slides={l.content.slides} /></>;
-  if (l.type === 'VIDEO' && l.video) return <><PageTitle back={back} title={l.title} /><VideoPlayer lessonId={l.id} courseId={l.courseId} video={l.video} description={l.description} /></>;
+  if (l.type === 'VIDEO' && l.video) return <><PageTitle back={back} title={l.title} /><VideoPlayer lessonId={l.id} courseId={l.courseId} video={l.video} check={l.check} description={l.description} /></>;
   if (l.type === 'PRACTICE' && l.questions?.length) return <><PageTitle back={back} title={l.title} /><PracticePlayer lessonId={l.id} courseId={l.courseId} questions={l.questions} /></>;
   return (
     <>
@@ -41,10 +42,16 @@ function SlidesPlayer({ lessonId, courseId, slides }: { lessonId: string; course
   const parts = s.textParts?.length ? s.textParts : [s.text];
   const lastPart = part >= parts.length - 1;
   const lastSlide = i >= slides.length - 1;
+  const activity = useMemo(() => activityOf(s.widget), [s.widget]);
+  const check = useMemo(() => checkActivityOf(s.check), [s.check]);
+  const [did, setDid] = useState({ activity: false, check: false });
+  // a atividade abre depois do texto, e a checagem depois da atividade; as duas precisam terminar (ou ser puladas)
+  const showCheck = lastPart && !!check && (!activity || did.activity);
+  const pending = lastPart && ((!!activity && !did.activity) || (!!check && !did.check));
 
   async function next() {
     if (!lastPart) return setPart(part + 1);
-    if (!lastSlide) { setI(i + 1); setPart(0); return; }
+    if (!lastSlide) { setI(i + 1); setPart(0); setDid({ activity: false, check: false }); window.scrollTo(0, 0); return; }
     setBusy(true);
     try {
       await api.learning.completeLesson(lessonId);
@@ -58,15 +65,18 @@ function SlidesPlayer({ lessonId, courseId, slides }: { lessonId: string; course
       <Card className="min-h-72 p-8">
         <h2 className="text-2xl font-extrabold">{s.heading}</h2>
         <div className="mt-4 space-y-3 text-lg leading-relaxed">{parts.slice(0, part + 1).map((t, k) => <p key={k}>{t}</p>)}</div>
-        {s.widget && lastPart && (
+        {activity && lastPart && <div className="mt-6"><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></div>}
+        {showCheck && <div className="mt-8 border-t border-line pt-6"><QuickCheck key={i} check={check} onEnd={() => setDid((d) => ({ ...d, check: true }))} /></div>}
+        {s.widget && !activity && lastPart && (
           <div className="mt-6 rounded-2xl border border-dashed border-line p-4 text-sm text-muted">
             Atividade interativa desta tela ({s.widget.type}) chega em breve.
           </div>
         )}
       </Card>
       {err && <p role="alert" className="mt-3 text-sm font-bold text-red">{err}</p>}
-      <div className="mt-6 flex justify-end">
-        <Button onClick={next} loading={busy}>{lastPart && lastSlide ? 'Concluir aula' : 'Continuar'}</Button>
+      <div className="mt-6 flex items-center justify-end gap-5">
+        {pending && <button className="text-sm font-bold text-dim underline" onClick={() => setDid({ activity: true, check: did.activity || !activity })}>Pular atividade</button>}
+        <Button onClick={next} loading={busy} disabled={pending}>{lastPart && lastSlide ? 'Concluir aula' : 'Continuar'}</Button>
       </div>
     </div>
   );

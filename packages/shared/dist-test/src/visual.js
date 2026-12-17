@@ -7,6 +7,7 @@ const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', 
 function htmlToText(html) {
     return html
         .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/b>\s*(?=“)/gi, ': ') // "Marcos · gerente" e a fala dele vêm em marcas coladas
         .replace(/<[^>]*>/g, '')
         .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e) => {
         if (e[0] === '#') {

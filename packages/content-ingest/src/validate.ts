@@ -1,4 +1,4 @@
-import { bundleSchema, KNOWN_GENERATORS, KNOWN_METHODOLOGIES, KNOWN_WIDGETS } from './schema';
+import { bundleSchema, KNOWN_GENERATORS, KNOWN_METHODOLOGIES, KNOWN_SIMULATORS, KNOWN_WIDGETS } from './schema';
 import type { Bundle, Question } from './schema';
 import { Reporter } from './report';
 import { parseVimeo } from './text';
@@ -50,6 +50,7 @@ function checkQuestion(q: Question, path: string, rep: Reporter) {
         if (q.simulator.instrument !== undefined && q.simulator.instrument !== 'violao' && q.simulator.instrument !== 'voz') rep.warn(path, 'simulator.mic_pitch_instrument', 'Microfone (mic_pitch): instrument deve ser "violao" ou "voz"');
         return;
       }
+      if (!KNOWN_SIMULATORS.includes(q.simulator.id)) rep.warn(path, 'simulator.unknown', `Simulador "${q.simulator.id}" ainda não existe no app (exige desenvolvimento): a pessoa só informa se conseguiu`);
       rep.warn(path, 'simulator.rule_pending', `Simulador "${q.simulator.id}": a regra de acerto roda no app; o servidor aceita o resultado informado`);
       return;
     }

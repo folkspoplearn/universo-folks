@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type { VideoProgressResult } from '@folks/shared';
+import { checkActivityOf, type VideoProgressResult } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Button, Card, ErrorBox, Loading, Screen, Text } from '@/components/ui';
+import { QuickCheck } from '@/components/activity';
 import { PracticePlayer } from '@/components/practice-player';
 import { SlidesPlayer } from '@/components/slides-player';
 import { VideoPlayer } from '@/components/video-player';
@@ -23,6 +24,7 @@ export default function Etapa() {
   // figurino do astronauta vem do planeta (a trilha já está em cache quando se abre a etapa)
   const trail = useQuery({ queryKey: ['trail', l?.courseId], queryFn: () => api.learning.trail(l!.courseId), enabled: !!l?.courseId });
   const look = trail.data?.planet.visual?.look;
+  const check = useMemo(() => checkActivityOf(l?.check), [l?.check]);
 
   async function refreshTrail() {
     if (l) await qc.invalidateQueries({ queryKey: ['trail', l.courseId] });
@@ -61,6 +63,7 @@ export default function Etapa() {
           ) : (
             <Card><Text tone="muted">{l.type === 'VIDEO' ? 'O vídeo desta etapa ainda não foi definido.' : l.type === 'PRACTICE' ? 'Esta prática é gerada no aparelho e ainda não está disponível.' : 'Este conteúdo ainda não está disponível.'}</Text></Card>
           )}
+          {done && l.type === 'VIDEO' && check && <Card style={{ marginTop: 16 }}><QuickCheck check={check} onEnd={() => undefined} /></Card>}
           {done && (
             <Card style={{ marginTop: 16, gap: 12, alignItems: 'center' }}>
               <Astronaut mood="celebrate" look={look} width={110} />

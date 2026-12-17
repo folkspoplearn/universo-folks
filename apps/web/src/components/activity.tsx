@@ -1,0 +1,318 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, metersOf, moodOf, moveCard, nextChoice, orderFinished, pickChoice, placePiece,
+  startChoices, startDialog, startKanban, startOrder, wordsRight,
+  type Activity, type BreatheActivity, type ChoicesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type OrderActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
+} from '@folks/shared';
+import { Button, Progress, cx } from './ui';
+import { Bubble } from './scene';
+import { SheetPlayer } from './sheet-activity';
+
+/** onEnd avisa cada vez que a atividade chega ao fim: true = concluída; false = terminou sem atingir a meta (dá para tentar de novo). */
+type P<T> = { a: T; onEnd: (ok: boolean) => void };
+
+/** Atividade da tela ou simulador da prática. A regra vem pronta do pacote compartilhado (activity.ts). */
+export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd: (ok: boolean) => void }) {
+  switch (activity.kind) {
+    case 'choices': return <Choices a={activity} onEnd={onEnd} />;
+    case 'dialog': return <Dialog a={activity} onEnd={onEnd} />;
+    case 'order': return <Order a={activity} onEnd={onEnd} />;
+    case 'words': return <Words a={activity} onEnd={onEnd} />;
+    case 'flip': return <Flip a={activity} onEnd={onEnd} />;
+    case 'steps': return <Steps a={activity} onEnd={onEnd} />;
+    case 'breathe': return <Breathe a={activity} onEnd={onEnd} />;
+    case 'reflect': return <Reflect a={activity} onEnd={onEnd} />;
+    case 'kanban': return <Kanban a={activity} onEnd={onEnd} />;
+    case 'sheet': return <SheetPlayer task={activity.task} onEnd={onEnd} />;
+  }
+}
+
+/** "Confere rapidinho": pergunta solta da tela ou do vídeo, corrigida na hora e sem nota. */
+export function QuickCheck({ check, onEnd }: { check: ReturnType<typeof checkActivityOf>; onEnd: (ok: boolean) => void }) {
+  if (!check) return null;
+  return (
+    <section aria-label="Confere rapidinho">
+      <div className="text-xs font-extrabold uppercase tracking-wide text-amber">Confere rapidinho</div>
+      {check.prompt && <h3 className="mb-4 mt-1 text-lg font-extrabold">{check.prompt}</h3>}
+      <ActivityPlayer activity={check.activity} onEnd={onEnd} />
+    </section>
+  );
+}
+
+export function Note({ tone, title, children }: { tone: Tone | 'info'; title?: string; children?: React.ReactNode }) {
+  const c = { g: 'border-green/40 bg-green/10', m: 'border-amber/40 bg-amber/10', b: 'border-red/40 bg-red/10', info: 'border-line bg-white/5' }[tone];
+  const t = { g: 'text-green', m: 'text-amber', b: 'text-red', info: 'text-ink' }[tone];
+  return (
+    <div role="status" className={cx('mt-4 rounded-2xl border px-4 py-3 text-sm', c)}>
+      {title && <div className={cx('font-extrabold', t)}>{title}</div>}
+      {children && <div className="leading-relaxed">{children}</div>}
+    </div>
+  );
+}
+const Again = ({ onClick }: { onClick: () => void }) => <Button variant="ghost" className="mt-4" onClick={onClick}>Tentar de novo</Button>;
+const option = 'rounded-2xl border px-4 py-3 text-left font-bold transition disabled:cursor-default';
+
+function Choices({ a, onEnd }: P<ChoicesActivity>) {
+  const [s, setS] = useState(startChoices);
+  const step = a.steps[s.i];
+  const settled = choiceSettled(a, s);
+  const meters = metersOf(a, s);
+  const built = builtText(a, s);
+  const last = s.i === a.steps.length - 1;
+  const chosen = s.picked === null ? null : step.options[s.picked];
+  // sem próximo passo nem fechamento para mostrar: termina junto com a resposta certa
+  const closes = last && a.mode === 'right' && !a.win?.text && !a.win?.title;
+  function go(next: typeof s) { setS(next); if (next.end) onEnd(next.end === 'won'); }
+  function pick(k: number) { const p = pickChoice(a, s, k); if (closes && choiceSettled(a, p) && !s.end) { setS(p); onEnd(true); } else setS(p); }
+
+  if (s.end) {
+    const won = s.end === 'won';
+    return (
+      <div>
+        <Meters meters={meters} />
+        <Note tone={won ? 'g' : 'm'} title={won ? (a.win?.title ?? 'Muito bem!') : 'Ainda não foi dessa vez'}>{won ? a.win?.text : a.lose}</Note>
+        {!won && <Again onClick={() => setS(startChoices())} />}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Meters meters={meters} />
+      <div className="flex items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-wide text-muted">
+        <span>{step.tag || a.title}</span>{a.steps.length > 1 && <span>{s.i + 1}/{a.steps.length}</span>}
+      </div>
+      {step.heard && step.heard.length > 0 && <ul className="mt-3 flex flex-col gap-2" aria-label="O que o cliente disse">{step.heard.map((h, k) => <li key={k} className="w-fit rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2 text-sm font-bold">{h}</li>)}</ul>}
+      {step.quote && <p className="mt-2 rounded-2xl bg-white/5 px-4 py-3 font-bold italic">{step.quote}</p>}
+      {step.text && <p className="mt-2 text-lg font-bold">{step.text}</p>}
+      {step.before !== undefined && <p className="mt-1 text-sm text-muted">{step.before < 0 ? `Gastou ${-step.before}% da bateria.` : `Recarregou ${step.before}%.`} O que você faz agora?</p>}
+      <div className={cx('mt-4 gap-2', step.inline ? 'flex flex-wrap' : 'grid')}>
+        {step.options.map((o, k) => {
+          const wrong = s.tried.includes(k);
+          const on = s.picked === k;
+          const good = on && (a.mode === 'right' ? o.ok : (o.delta ?? 0) > 0 || o.ok);
+          return (
+            <button key={k} disabled={wrong || settled} aria-pressed={on} onClick={() => pick(k)}
+              className={cx(option, step.inline && 'flex-1 text-center', good ? 'border-green bg-green/15' : wrong || (on && settled) ? 'border-red/60 bg-red/10' : 'border-line bg-bg-2 text-muted enabled:hover:border-amber/50 disabled:opacity-40')}>
+              {o.text}
+            </button>
+          );
+        })}
+      </div>
+      {chosen && (
+        <Note tone={chosen.ok ? 'g' : 'b'} title={a.mode === 'right' ? (chosen.ok ? 'Isso!' : 'Ainda não. Tente outra.') : chosen.delta !== undefined ? `${chosen.delta > 0 ? '+' : ''}${chosen.delta}` : undefined}>{chosen.why}</Note>
+      )}
+      {built && <div className="mt-4 rounded-2xl border border-amber/40 bg-amber/10 px-4 py-3">{built.label && <div className="text-xs font-extrabold uppercase text-amber">{built.label}</div>}<p className="font-bold">{built.text}</p></div>}
+      {settled && step.after && <p className="mt-3 text-sm text-muted">{step.after}</p>}
+      {settled && !closes && <Button className="mt-4" onClick={() => go(nextChoice(a, s))}>{last ? 'Ver como ficou' : (a.nextLabel ?? 'Próximo')}</Button>}
+    </div>
+  );
+}
+
+function Meters({ meters }: { meters: ReturnType<typeof metersOf> }) {
+  if (!meters.length) return null;
+  return (
+    <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-white/5 p-4">
+      {meters.map((m) => (
+        <div key={m.label}>
+          <div className="mb-1 flex justify-between gap-3 text-xs font-bold"><span>{m.label}</span><span className="text-muted">{m.text}{meters.length === 1 && ` · meta ${m.goal}${m.unit}`}</span></div>
+          <div role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.pct)} aria-valuetext={m.text} className="relative h-3 rounded-full bg-white/10">
+            <div className={cx('h-full rounded-full transition-all', m.ok ? 'bg-green' : 'bg-amber')} style={{ width: `${m.pct}%` }} />
+            {meters.length === 1 && <span aria-hidden className="absolute -top-0.5 h-4 w-0.5 bg-ink" style={{ left: `${m.goal}%` }} />}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const MOOD: Record<Tone, number> = { g: 90, m: 55, b: 20 };
+function Dialog({ a, onEnd }: P<DialogActivity>) {
+  const [s, setS] = useState(() => startDialog(a));
+  const node = a.nodes[s.node];
+  const end = dialogEnd(a, s);
+  const prev = s.path[s.path.length - 1];
+  function answer(k: number) {
+    const n = answerDialog(a, s, k);
+    setS(n);
+    const e = dialogEnd(a, n);
+    if (e) onEnd(e === 'g');
+  }
+  return (
+    <div>
+      <p className="mb-4 rounded-2xl bg-white/5 px-4 py-3 text-sm">{a.place && <b className="block text-xs uppercase tracking-wide text-amber">{a.place}</b>}{a.context}</p>
+      <div className="flex flex-col gap-3">
+        {s.path.slice(0, -1).map((p, k) => (
+          <div key={k} className="flex flex-col gap-2 opacity-60">
+            <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2 text-sm">{p.say}</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-amber/20 px-4 py-2 text-sm">{p.option.text}</p>
+          </div>
+        ))}
+        {prev && (
+          <>
+            <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2 text-sm">{prev.say}</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-amber/20 px-4 py-2 text-sm font-bold">{prev.option.text}</p>
+            <p className={cx('ml-auto max-w-[85%] text-right text-sm font-bold', { g: 'text-green', m: 'text-amber', b: 'text-red' }[prev.option.tone])}>{prev.option.why}</p>
+          </>
+        )}
+        <div aria-live="polite"><Bubble who={a.cast} label={a.label} mood={end ? moodOf(MOOD[end]) : prev ? moodOf(MOOD[prev.option.tone]) : undefined}>{node.say}</Bubble></div>
+      </div>
+      {end ? (
+        <>
+          <Note tone={end} title={a.ends[end].title}>{a.ends[end].text}</Note>
+          {end !== 'g' && <Again onClick={() => setS(startDialog(a))} />}
+        </>
+      ) : (
+        <div className="mt-5 grid gap-2">
+          <div className="text-xs font-extrabold uppercase tracking-wide text-muted">O que você responde?</div>
+          {node.options.map((o, k) => <button key={`${s.node}-${k}`} onClick={() => answer(k)} className={cx(option, 'border-line bg-bg-2 hover:border-amber/50')}>{o.text}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Order({ a, onEnd }: P<OrderActivity>) {
+  const [s, setS] = useState(startOrder);
+  const done = orderFinished(a, s);
+  function tap(k: number) { const n = placePiece(a, s, k); setS(n); if (orderFinished(a, n)) onEnd(true); }
+  return (
+    <div>
+      <p className="text-sm text-muted">{a.sentence ? 'Toque nas palavras na ordem certa.' : 'Toque nos passos na ordem certa.'}</p>
+      {s.placed.length > 0 && (
+        <ol className={cx('mt-3 flex gap-2', a.sentence ? 'flex-wrap' : 'flex-col')}>
+          {s.placed.map((k, i) => <li key={k} className="rounded-xl bg-green/15 px-3 py-2 font-bold">{!a.sentence && <span className="mr-2 text-green">{i + 1}.</span>}{a.pieces[k]}</li>)}
+        </ol>
+      )}
+      {!done && (
+        <div className={cx('mt-4 flex gap-2', a.sentence ? 'flex-wrap' : 'flex-col')}>
+          {a.pieces.map((p, k) => !s.placed.includes(k) && <button key={k} onClick={() => tap(k)} className={cx(option, s.wrong === k ? 'border-red/60 bg-red/10' : 'border-line bg-bg-2 text-muted hover:border-amber/50')}>{p}</button>)}
+        </div>
+      )}
+      {s.wrong !== null && <Note tone="b" title="Ainda não">{s.placed.length ? 'Pense no que vem logo depois do último.' : 'Esse não é o primeiro.'}</Note>}
+      {done && <Note tone="g" title="Na ordem certa!">{a.fb}</Note>}
+    </div>
+  );
+}
+
+function Words({ a, onEnd }: P<WordsActivity>) {
+  const [i, setI] = useState(0);
+  const [sel, setSel] = useState<number[]>([]);
+  const [checked, setChecked] = useState(false);
+  const r = a.rounds[i];
+  const right = checked && wordsRight(r, sel);
+  function check() { setChecked(true); if (i === a.rounds.length - 1 && wordsRight(r, sel)) onEnd(true); }
+  return (
+    <div>
+      <div className="flex justify-between gap-3 text-sm text-muted"><span>{a.pause ? 'Toque na palavra depois da qual vem a pausa.' : 'Marque todas as que achar e toque em Conferir.'}</span>{a.rounds.length > 1 && <b>{i + 1}/{a.rounds.length}</b>}</div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {r.words.map((w, k) => {
+          const on = sel.includes(k);
+          return <button key={k} disabled={right} aria-pressed={on} onClick={() => { setChecked(false); setSel(on ? sel.filter((x) => x !== k) : [...sel, k]); }}
+            className={cx('rounded-xl border px-3 py-2 text-lg font-bold', on ? (right ? 'border-green bg-green/15' : 'border-amber bg-amber/15') : 'border-line bg-bg-2', on && !a.pause && 'line-through')}>{w}{on && a.pause && <span className="text-amber"> ⏸</span>}</button>;
+        })}
+      </div>
+      {checked && <Note tone={right ? 'g' : 'b'} title={right ? undefined : 'Ainda não'}>{right ? r.fb : (r.tip ?? 'Releia a frase em voz alta: o que pode sair ou mudar?')}</Note>}
+      {!right && <Button className="mt-4" disabled={!sel.length} onClick={check}>Conferir</Button>}
+      {right && i < a.rounds.length - 1 && <Button className="mt-4" onClick={() => { setI(i + 1); setSel([]); setChecked(false); }}>{a.nextLabel}</Button>}
+    </div>
+  );
+}
+
+function Flip({ a, onEnd }: P<FlipActivity>) {
+  const [open, setOpen] = useState<number[]>([]);
+  function flip(k: number) { if (open.includes(k)) return; const n = [...open, k]; setOpen(n); if (n.length === a.cards.length) onEnd(true); }
+  return (
+    <div>
+      <p className="text-sm text-muted">Toque em cada cartão para ver o outro lado. {open.length}/{a.cards.length}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {a.cards.map((c, k) => {
+          const on = open.includes(k);
+          return (
+            <button key={k} onClick={() => flip(k)} aria-expanded={on} className={cx(option, 'min-h-24', on ? 'border-green/50 bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}>
+              {a.labels && <span className="block text-xs uppercase text-muted">{a.labels[0]}</span>}
+              <span className={cx(on && 'text-sm text-muted')}>{c.front}</span>
+              {on && <span className="mt-2 block border-t border-line pt-2">{a.labels && <span className="block text-xs uppercase text-green">{a.labels[1]}</span>}{c.back}{c.note && <span className="block text-sm text-muted">{c.note}</span>}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Steps({ a, onEnd }: P<StepsActivity>) {
+  const [n, setN] = useState(1);
+  return (
+    <div>
+      <ol className="flex flex-col gap-2">{a.list.slice(0, n).map((t, k) => <li key={k} className="rounded-2xl bg-white/5 px-4 py-3 font-bold"><span className="mr-2 text-amber">{k + 1}.</span>{t}</li>)}</ol>
+      {n < a.list.length && <Button variant="ghost" className="mt-4" onClick={() => { setN(n + 1); if (n + 1 === a.list.length) onEnd(true); }}>E depois?</Button>}
+    </div>
+  );
+}
+
+const PHASES = ['Inspire pelo nariz', 'Segure o ar', 'Solte pela boca'];
+function Breathe({ a, onEnd }: P<BreatheActivity>) {
+  const [t, setT] = useState<number | null>(null); // segundos desde o começo
+  const total = a.cycles * 12;
+  const done = t !== null && t >= total;
+  const end = useRef(onEnd);
+  useEffect(() => { end.current = onEnd; });
+  useEffect(() => {
+    if (t === null) return;
+    if (t >= total) { end.current(true); return; }
+    const id = setTimeout(() => setT(t + 1), 1000);
+    return () => clearTimeout(id);
+  }, [t, total]);
+  const phase = t === null ? 0 : Math.floor((t % 12) / 4);
+  if (done) return <Note tone="g" title="Pronto">{a.fb}</Note>;
+  return (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <div aria-hidden className="flex h-40 w-40 items-center justify-center rounded-full bg-blue/25 transition-transform duration-[4000ms] ease-linear" style={{ transform: `scale(${t !== null && phase < 2 ? 1 : 0.6})` }}>
+        <span className="text-4xl font-extrabold">{t === null ? '4' : 4 - (t % 4)}</span>
+      </div>
+      {t === null ? <><p className="text-muted">Inspire em 4 segundos, segure 4 e solte em 4. São {a.cycles} voltas.</p><Button onClick={() => setT(0)}>Começar</Button></>
+        : <p aria-live="polite" className="text-lg font-extrabold">{PHASES[phase]} <span className="block text-sm text-muted">volta {Math.floor(t / 12) + 1} de {a.cycles}</span></p>}
+    </div>
+  );
+}
+
+function Reflect({ a, onEnd }: P<ReflectActivity>) {
+  const [v, setV] = useState<string[]>(() => a.questions.map(() => ''));
+  const [done, setDone] = useState(false);
+  if (done) return <div className="rounded-2xl bg-white/5 p-4"><b>{a.title}</b><dl className="mt-2 flex flex-col gap-2">{a.questions.map((q, k) => <div key={k}><dt className="text-sm text-muted">{q.label}</dt><dd className="whitespace-pre-wrap font-bold">{v[k]}</dd></div>)}</dl></div>;
+  return (
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setDone(true); onEnd(true); }}>
+      {a.questions.map((q, k) => (
+        <label key={k} className="text-sm"><b className="block text-base">{q.label}</b><span className="text-muted">{q.ask}</span>
+          <textarea rows={2} maxLength={500} value={v[k]} placeholder={q.example} onChange={(e) => setV(v.map((x, j) => (j === k ? e.target.value : x)))} className="mt-1 w-full rounded-2xl border border-line bg-bg-2 px-4 py-3 text-base outline-none focus:border-amber" />
+        </label>
+      ))}
+      <p className="text-xs text-dim">Só você vê. O texto não é enviado nem fica guardado: se quiser manter, copie antes de sair.</p>
+      <Button type="submit" className="self-start" disabled={v.some((x) => !x.trim())}>Juntar</Button>
+    </form>
+  );
+}
+
+function Kanban({ a, onEnd }: P<KanbanActivity>) {
+  const [s, setS] = useState(() => startKanban(a));
+  const done = kanbanFinished(s);
+  function move(k: number) { const n = moveCard(a, s, k); setS(n); if (kanbanFinished(n)) onEnd(true); }
+  return (
+    <div>
+      <p className="text-sm text-muted">Toque na tarefa para ela andar. No máximo {a.wip} em andamento.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {['A fazer', 'Em andamento', 'Feito'].map((name, c) => (
+          <div key={name} className="min-h-24 rounded-2xl bg-white/5 p-3">
+            <div className="mb-2 text-xs font-extrabold uppercase text-muted">{name}</div>
+            <div className="flex flex-col gap-2">{a.cards.map((x, k) => s.col[k] === c && <button key={k} disabled={c === 2} onClick={() => move(k)} className={cx('rounded-xl border px-3 py-2 text-left text-sm font-bold', c === 2 ? 'border-green/40 bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}>{x.text}<span className="block text-xs text-muted">{x.due}</span></button>)}</div>
+          </div>
+        ))}
+      </div>
+      {s.note && !done && <Note tone="info">{s.note}</Note>}
+      {done && <Note tone="g" title="Tudo feito!">{a.fb}</Note>}
+      <Progress value={(s.col.filter((c) => c === 2).length / a.cards.length) * 100} className="mt-4" />
+    </div>
+  );
+}

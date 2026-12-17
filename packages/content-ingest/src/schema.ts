@@ -12,8 +12,11 @@ export const KNOWN_CATEGORIES = ['para-a-vida', 'para-o-trabalho', 'para-a-escol
 export const KNOWN_GENERATORS = ['t1', 't1m', 't2', 't2p', 't3', 't3m', 'tdv', 'tvf', 'p1', 'p1b', 'p2', 'p2b', 'p3', 'p3b', 'p4', 'p4b', 'pitch', 'pitch2', 'qual', 'qual2', 'deg', 'deg2', 'prog', 'prog2', 'mix', 'rev2', 'rev3', 'rev4',
   // som e microfone (treino de ouvido, afinação e canto; ver @folks/shared ear-training)
   'pitch_tone', 'tune', 'sing', 'sing_steps', 'ear', 'voice', 'guitar'];
-/** Simuladores que o app sabe rodar (questão SIMULATOR). mic_pitch = tocar/cantar a nota no microfone. */
-export const KNOWN_SIMULATORS = ['mic_pitch'];
+/**
+ * Simuladores que a web e o app sabem rodar (questão SIMULATOR). mic_pitch = tocar/cantar a nota no microfone
+ * (só no app); os demais são as atividades das aulas usadas dentro da prática (packages/shared/src/activity.ts).
+ */
+export const KNOWN_SIMULATORS = ['mic_pitch', 'excel', 'dialog', 'ordem', 'pose', 'sortg', 'tapw', 'liga', 'crm'];
 
 const tier = z.enum(['FREE', 'PREMIUM']);
 const status = z.enum(['DRAFT', 'COMING_SOON', 'PUBLISHED', 'ARCHIVED']);
@@ -36,7 +39,8 @@ export const KNOWN_METHODOLOGIES = [
   'order_steps', 'situation_choice', 'true_false', 'play_or_sing_note',
 ];
 /** Widgets interativos das telas de aula que o app já sabe exibir. */
-export const KNOWN_WIDGETS = ['EXPLORE', 'STEPS', 'FLIP', 'CHAT', 'REFLECT', 'SORTG', 'SIM', 'MODES', 'PRON', 'PHRASE'];
+/** Mantenha igual a ACTIVITY_TYPES (packages/shared/src/activity.ts): é o que a web e o app desenham. */
+export const KNOWN_WIDGETS = ['SORTG', 'SLOTS', 'POSE', 'PALCO', 'LIGA', 'LACUNA', 'CRM', 'ETICA4', 'MEDIDOR', 'BAT', 'KPI', 'CHAT', 'ORDEM', 'TAPW', 'FLIP', 'STEPS', 'RESP', 'REFLECT', 'KANBAN', 'XL'];
 
 const looseRecord = z.record(z.string(), z.unknown());
 /** imagem da questão: { kind: "SVG", svg } (ou outro kind com url) */

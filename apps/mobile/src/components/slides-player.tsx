@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { colors, errorMessage, slideSpeech, soundOf, speakable, type Narration, type Slide } from '@folks/shared';
+import { activityOf, checkActivityOf, colors, errorMessage, slideSpeech, soundOf, speakable, type Narration, type Slide } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { useSound } from '@/lib/sound';
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
 import { NarrationButton } from './sound/narration-button';
 import { SoundButton } from './sound/sound-button';
-import { Button, Card, Progress, Text } from './ui';
+import { Button, Card, Progress, Text, useScrollTop } from './ui';
+import { ActivityPlayer, QuickCheck, SkipLink } from './activity';
 import type { AstroLook } from './space/astro-art';
 import { Guide } from './space/guide';
 
@@ -26,6 +27,13 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, look, narration }:
   const parts = s.textParts?.length ? s.textParts : [s.text];
   const lastPart = part >= parts.length - 1;
   const lastSlide = i >= slides.length - 1;
+  const activity = useMemo(() => activityOf(s.widget), [s.widget]);
+  const check = useMemo(() => checkActivityOf(s.check), [s.check]);
+  const [did, setDid] = useState({ activity: false, check: false });
+  // a atividade abre depois do texto, e a checagem depois da atividade; as duas precisam terminar (ou ser puladas)
+  const showCheck = lastPart && !!check && (!activity || did.activity);
+  const pending = lastPart && ((!!activity && !did.activity) || (!!check && !did.check));
+  useScrollTop(i);
   // narração: `say` da tela (uma vez, ao abrir) ou título + cada parte do texto conforme aparece
   const narrator = useNarrator(narration);
   const buttonText = s.say ? speakable(s.say) : slideSpeech({ heading: s.heading, text: parts.slice(0, part + 1).join(' ') });
@@ -36,7 +44,7 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, look, narration }:
     narrator.stop(); // a fala da tela anterior para quando avança
     if (!lastPart) return setPart(part + 1);
     sound.stop();
-    if (!lastSlide) { setI(i + 1); setPart(0); return; }
+    if (!lastSlide) { setI(i + 1); setPart(0); setDid({ activity: false, check: false }); return; }
     setBusy(true);
     setErr(null);
     try { onCompleted(await api.learning.completeLesson(lessonId)); }
@@ -65,14 +73,17 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, look, narration }:
             ))}
           </View>
         )}
-        {s.widget && lastPart && (
+        {activity && lastPart && <View style={{ marginTop: 20 }}><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></View>}
+        {showCheck && <View style={{ marginTop: 24, borderTopWidth: 1, borderColor: colors.cardBorder, paddingTop: 20 }}><QuickCheck key={i} check={check} onEnd={() => setDid((d) => ({ ...d, check: true }))} /></View>}
+        {s.widget && !activity && lastPart && (
           <View style={{ marginTop: 18, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.cardBorder, padding: 12 }}>
             <Text tone="muted" size={13}>Atividade interativa desta tela ({s.widget.type}) chega em breve.</Text>
           </View>
         )}
       </Card>
       {err && <Text tone="red" weight="bold" style={{ marginTop: 10 }}>{err}</Text>}
-      <Button title={lastPart && lastSlide ? 'Concluir aula' : 'Continuar'} onPress={next} loading={busy} style={{ marginTop: 18 }} />
+      <Button title={lastPart && lastSlide ? 'Concluir aula' : 'Continuar'} onPress={next} loading={busy} disabled={pending} style={{ marginTop: 18 }} />
+      {pending && <SkipLink title="Pular atividade" onPress={() => setDid({ activity: true, check: did.activity || !activity })} />}
     </View>
   );
 }

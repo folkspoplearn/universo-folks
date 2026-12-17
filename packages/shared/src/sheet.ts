@@ -4,7 +4,7 @@
  */
 export interface SheetSpec {
   data: string[][];
-  style?: Record<string, { b?: boolean; al?: 'left' | 'center' | 'right'; fmt?: string; fs?: number; bd?: boolean; [k: string]: unknown }>;
+  style?: Record<string, { b?: boolean; al?: 'left' | 'center' | 'right'; fmt?: string; fs?: number; bd?: boolean; i?: boolean; dec?: number; [k: string]: unknown }>;
   /** destaques: ok (certo), bad (errado), rg (intervalo), sel (seleção) */
   hl?: Record<string, string>;
   cw?: Record<string, number>;
@@ -13,15 +13,15 @@ export interface SheetSpec {
   /** filtro [coluna, valor] e setas de filtro ligadas */
   flt?: string[];
   fon?: boolean;
-  /** congelado: "row" (1ª linha) ou "col" (1ª coluna) */
+  /** congelado: "row" (1ª linha), "col" (1ª coluna) ou "both" (as duas) */
   frz?: string;
   file?: { name?: string; fmt?: string; saved?: boolean };
-  chart?: { type: string; rg: string; title?: string; lab?: boolean; /** coluna em destaque (as outras ficam neutras) */ col?: number; [k: string]: unknown };
+  chart?: { type: string; rg: string; title?: string; lab?: boolean; /** coluna em destaque (as outras ficam neutras) */ col?: number; /** cor das colunas */ tint?: string; leg?: boolean; sname?: string; [k: string]: unknown };
   [k: string]: unknown;
 }
 export type SheetMark = 'ok' | 'bad' | 'range';
-export interface SheetCell { ref: string; text: string; align: 'left' | 'center' | 'right'; bold: boolean; big: boolean; border: boolean; mark: SheetMark | null; selected: boolean }
-export interface SheetChart { type: 'col' | 'pie'; title: string; labels: boolean; items: Array<{ label: string; value: number; text: string; pct: number; share: number; color: string }> }
+export interface SheetCell { ref: string; text: string; align: 'left' | 'center' | 'right'; bold: boolean; italic: boolean; big: boolean; border: boolean; mark: SheetMark | null; selected: boolean }
+export interface SheetChart { type: 'col' | 'pie'; title: string; labels: boolean; legend: string | null; items: Array<{ label: string; value: number; text: string; pct: number; share: number; color: string }> }
 export interface SheetView {
   columns: Array<{ letter: string; width: number }>;
   rows: Array<{ n: number; cells: SheetCell[] }>;
@@ -31,8 +31,8 @@ export interface SheetView {
   chart: SheetChart | null;
 }
 
-const CHART_COLORS = ['#4c9aff', '#ffb020', '#34d399', '#f472b6', '#9b7bff', '#fb7185', '#22d3ee'];
-const letter = (c: number) => String.fromCharCode(65 + c);
+export const CHART_COLORS = ['#4c9aff', '#ffb020', '#34d399', '#f472b6', '#9b7bff', '#fb7185', '#22d3ee'];
+export const letter = (c: number) => String.fromCharCode(65 + c);
 /** "B2:B4" → limites (linhas e colunas a partir de 0) */
 export function parseRange(r: string): { c1: number; r1: number; c2: number; r2: number } | null {
   const m = r.trim().toUpperCase().match(/^([A-Z])(\d+)(?::([A-Z])(\d+))?$/);
@@ -43,8 +43,21 @@ export function parseRange(r: string): { c1: number; r1: number; c2: number; r2:
 }
 const inRange = (ref: string, c: number, r: number) => { const g = parseRange(ref); return !!g && c >= g.c1 && c <= g.c2 && r >= g.r1 && r <= g.r2; };
 
-/** "1250000" e "0,25" são números; "R$ 99,00", "15.03.2026" e "650 reais" são texto, como no Excel. */
-const numberOf = (s: string): number | null => (/^\s*[-+]?\d+(,\d+)?\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : null);
+/** "1250000" e "0,25" são números; "R$ 99,00", "15.03.2026", "650 reais" e " 120" (espaço antes) são texto, como nas aulas. */
+const numberOf = (s: string): number | null => (/^[-+]?\d+(,\d+)?\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : null);
+/** "05/03/2025" vira o número de série do Excel (a data soma dias, como lá); data impossível é texto. */
+export function dateSerial(s: string): number | null {
+  const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t.getTime() / 86400000 + 25569 : null;
+}
+/** "09:30" vira fração do dia. */
+export function timeSerial(s: string): number | null {
+  const m = s.trim().match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/);
+  return m && Number(m[1]) < 24 ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86400 : null;
+}
 
 type Value = number | string;
 const ERR = '#NOME?';
@@ -52,7 +65,7 @@ const ERR = '#NOME?';
 /** Valor de uma célula (calcula a fórmula; devolve o código de erro do Excel quando não dá). */
 export function cellValue(data: string[][], c: number, r: number, depth = 0): Value {
   const raw = data[r]?.[c] ?? '';
-  if (!raw.startsWith('=')) return numberOf(raw) ?? raw;
+  if (!raw.startsWith('=')) return numberOf(raw) ?? dateSerial(raw) ?? timeSerial(raw) ?? raw;
   if (depth > 20) return '#REF!';
   try { return new Formula(raw.slice(1), data, depth).run(); }
   catch (e) { return e instanceof SheetError ? e.message : ERR; }
@@ -62,7 +75,8 @@ class SheetError extends Error {}
 class Formula {
   private i = 0;
   private t: string[];
-  constructor(src: string, private data: string[][], private depth: number) {
+  constructor(source: string, private data: string[][], private depth: number) {
+    const src = source.replace(/\$/g, '');
     this.t = src.toUpperCase().match(/\d+(?:,\d+)?|[A-ZÀ-Ú][A-ZÀ-Ú0-9.]*|[-+*/():;]/g) ?? [];
     if (this.t.join('') !== src.toUpperCase().replace(/\s+/g, '')) throw new SheetError(ERR);
   }
@@ -128,10 +142,18 @@ class Formula {
   }
 }
 
-function format(v: Value, fmt?: string): string {
+const thousands = (n: number, dec: number) => { const [i, d] = Math.abs(n).toFixed(dec).split('.'); return `${i.replace(/\B(?=(\d{3})+$)/g, '.')}${d ? `,${d}` : ''}`; };
+function format(v: Value, fmt?: string, dec?: number, raw?: string): string {
   if (typeof v !== 'number') return v;
-  if (fmt === 'moeda') { const [i, d] = Math.abs(v).toFixed(2).split('.'); return `${v < 0 ? '-' : ''}R$ ${i.replace(/\B(?=(\d{3})+$)/g, '.')},${d}`; }
-  if (fmt === 'pct') return `${String(Math.round(v * 10000) / 100).replace('.', ',')}%`;
+  if (fmt === 'data' || (raw && fmt !== 'moeda' && fmt !== 'pct' && dateSerial(raw) !== null)) {
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return [String(d.getUTCDate()).padStart(2, '0'), String(d.getUTCMonth() + 1).padStart(2, '0'), d.getUTCFullYear()].join('/');
+  }
+  if (fmt === 'moeda') return `${v < 0 ? '-' : ''}R$ ${thousands(v, dec ?? 2)}`;
+  if (fmt === 'pct') return `${dec !== undefined ? (v * 100).toFixed(dec).replace('.', ',') : String(Math.round(v * 10000) / 100).replace('.', ',')}%`;
+  if (dec !== undefined) return v.toFixed(dec).replace('.', ',');
+  // o que foi digitado aparece como foi digitado; só o resultado de fórmula é arredondado
+  if (raw && !raw.startsWith('=')) return raw.trim();
   return String(Math.round(v * 100) / 100).replace('.', ',');
 }
 
@@ -141,7 +163,7 @@ const EXT: Record<string, string> = { pdf: '.pdf', csv: '.csv' };
 export function sheetView(s: SheetSpec): SheetView {
   const nCols = Math.min(26, Math.max(s.cols ?? 0, ...s.data.map((r) => r.length)));
   const styleOf = (c: number, r: number) => Object.assign({}, ...Object.entries(s.style ?? {}).filter(([k]) => inRange(k, c, r)).map(([, v]) => v)) as NonNullable<SheetSpec['style']>[string];
-  const shown = s.data.map((_, r) => Array.from({ length: nCols }, (_x, c) => { const v = cellValue(s.data, c, r); return { v, text: format(v, styleOf(c, r).fmt) }; }));
+  const shown = s.data.map((_, r) => Array.from({ length: nCols }, (_x, c) => { const v = cellValue(s.data, c, r); const st = styleOf(c, r); return { v, text: format(v, st.fmt, st.dec, s.data[r][c]) }; }));
   const columns = Array.from({ length: nCols }, (_x, c) => ({ letter: letter(c), width: s.cw?.[letter(c)] ?? Math.min(26, Math.max(8, ...shown.map((r) => r[c].text.length + 2))) }));
 
   const fCol = s.flt ? s.flt[0].toUpperCase().charCodeAt(0) - 65 : -1;
@@ -158,7 +180,7 @@ export function sheetView(s: SheetSpec): SheetView {
           // coluna estreita demais para um número: o Excel mostra #####
           text: num && text.length > columns[c].width ? '#'.repeat(Math.max(3, Math.floor(columns[c].width))) : `${text}${r === 0 && text && (s.fon || s.flt) ? ' ▾' : ''}`,
           align: st.al ?? (num ? 'right' : 'left'),
-          bold: !!st.b, big: (st.fs ?? 0) > 14, border: !!st.bd,
+          bold: !!st.b, italic: !!st.i, big: (st.fs ?? 0) > 14, border: !!st.bd,
           mark: marks.includes('ok') ? 'ok' : marks.includes('bad') ? 'bad' : marks.includes('rg') ? 'range' : null,
           selected: marks.includes('sel') || (!!s.sel && inRange(s.sel, c, r)),
         };
@@ -172,7 +194,7 @@ export function sheetView(s: SheetSpec): SheetView {
     columns, rows,
     formula: one && raw ? { ref: `${letter(one.c1)}${one.r1 + 1}`, text: raw } : null,
     file: s.file?.name ? { name: `${s.file.name}${EXT[s.file.fmt ?? ''] ?? '.xlsx'}`, saved: s.file.saved !== false } : null,
-    notes: [...(s.flt ? [`Filtro: ${s.flt[1]}`] : []), ...(s.frz === 'row' ? ['1ª linha congelada'] : s.frz === 'col' ? ['1ª coluna congelada'] : [])],
+    notes: [...(s.flt ? [`Filtro: ${s.flt[1]}`] : []), ...(s.frz === 'row' ? ['1ª linha congelada'] : s.frz === 'col' ? ['1ª coluna congelada'] : s.frz === 'both' ? ['1ª linha e 1ª coluna congeladas'] : [])],
     chart: chartOf(s),
   };
 }
@@ -189,10 +211,10 @@ function chartOf(s: SheetSpec): SheetChart | null {
   const max = Math.max(...items.map((i) => i.value), 1);
   const total = items.reduce((a, i) => a + i.value, 0) || 1;
   return {
-    type: s.chart.type === 'pie' ? 'pie' : 'col', title: s.chart.title ?? '', labels: !!s.chart.lab,
+    type: s.chart.type === 'pie' ? 'pie' : 'col', title: s.chart.title ?? '', labels: !!s.chart.lab, legend: s.chart.leg ? s.chart.sname || s.data[g.r1]?.[g.c2] || 'Série 1' : null,
     items: items.map((i, k) => ({
       ...i, text: format(i.value), pct: Math.max(0, (i.value / max) * 100), share: i.value / total,
-      color: s.chart!.type === 'pie' ? CHART_COLORS[k % CHART_COLORS.length] : typeof s.chart!.col === 'number' && s.chart!.col !== k ? '#b8c0d0' : CHART_COLORS[0],
+      color: s.chart!.type === 'pie' ? CHART_COLORS[k % CHART_COLORS.length] : typeof s.chart!.col === 'number' && s.chart!.col !== k ? '#b8c0d0' : s.chart!.tint ?? CHART_COLORS[0],
     })),
   };
 }

@@ -3,11 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { QUESTION_TYPE_LABEL, encodeWav, errorMessage, isAnswered, renderSequence, soundOf, type AnswerPayload, type PublicQuestion, type SceneResult, type SoundSpec } from '@folks/shared';
+import { QUESTION_TYPE_LABEL, simulatorActivityOf, encodeWav, errorMessage, isAnswered, renderSequence, soundOf, type AnswerPayload, type PublicQuestion, type SceneResult, type SoundSpec } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { Button, Card, Progress, cx } from './ui';
 import { QuestionVisual } from './question-visual';
 import { QuestionScene, SceneOutcome } from './scene';
+import { ActivityPlayer } from './activity';
 
 type Draft = Partial<AnswerPayload>;
 /** O que a API devolve por questão depois da correção (ver gradeQuestion). */
@@ -78,7 +79,7 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
                 {x.scene && <p className="mb-1 text-sm italic text-muted">“{x.scene.says}”</p>}
                 <div className="text-sm font-bold">{k + 1}. {x.prompt}</div>
                 <QuestionVisual visual={x.visual} />
-                <div className={cx('mt-1 text-sm font-bold', it?.correct ? 'text-green' : 'text-red')}>{it?.correct ? 'Certa' : 'Errada'}{it?.selfReported ? ' (resultado informado pelo simulador)' : ''}</div>
+                <div className={cx('mt-1 text-sm font-bold', it?.correct ? 'text-green' : 'text-red')}>{it?.correct ? 'Certa' : 'Errada'}</div>
                 {!it?.correct && it?.scene?.kind !== 'SERVICE' && <CorrectAnswer q={x} item={it} />}
                 {it?.explanation && it.scene?.kind !== 'SERVICE' && <p className="mt-2 text-sm text-muted">{it.explanation}</p>}
                 <SceneOutcome scene={x.scene} result={it?.scene} />
@@ -98,7 +99,7 @@ export function PracticePlayer({ lessonId, courseId, questions }: { lessonId: st
         <div className="text-xs font-extrabold uppercase tracking-wide text-amber">{QUESTION_TYPE_LABEL[q.type]} · {i + 1}/{questions.length}</div>
         <div className="mt-4"><QuestionScene scene={q.scene} /></div>
         <h2 className="mt-2 text-xl font-extrabold">{q.prompt}</h2>
-        <QuestionVisual visual={q.visual} />
+        {!(q.type === 'SIMULATOR' && simulatorActivityOf(q)?.hideVisual) && <QuestionVisual visual={q.visual} />}
         <SoundButton key={q.id} spec={soundOf(q.audio)} />
         <div className="mt-6"><QuestionInput q={q} a={a} set={set} /></div>
       </Card>
@@ -210,7 +211,16 @@ export function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | und
         </div>
       );
     }
-    case 'SIMULATOR':
+    case 'SIMULATOR': {
+      const activity = simulatorActivityOf(q)?.activity;
+      if (activity) {
+        return (
+          <div>
+            <ActivityPlayer key={q.id} activity={activity} onEnd={(ok) => set({ simulator: { correct: ok } })} />
+            {a?.simulator === undefined && <button className="mt-5 text-sm font-bold text-dim underline" onClick={() => set({ simulator: { correct: false } })}>Não consegui, seguir sem concluir</button>}
+          </div>
+        );
+      }
       return (
         <div>
           <p className="rounded-2xl bg-bg-2 p-4 text-sm text-muted">O simulador “{q.simulator.id}” roda no app. Fez o desafio lá? Informe o resultado.</p>
@@ -220,6 +230,7 @@ export function QuestionInput({ q, a, set }: { q: PublicQuestion; a: Draft | und
           </div>
         </div>
       );
+    }
   }
 }
 

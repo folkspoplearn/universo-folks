@@ -29,7 +29,9 @@ Campos comuns a todos os tipos:
 - Questão sem resposta conta como **erro**.
 - Ligar pares: itens com o mesmo texto à direita são intercambiáveis (a correção compara pelo texto).
 - Ordenar: o erro aponta o primeiro passo fora de ordem (`firstWrongIndex`).
-- **Simulador:** a regra de acerto ainda roda no app. O servidor aceita o resultado e marca `selfReported` (pendência na ADR 0011).
+- **Simulador:** a regra de acerto roda no aparelho. O servidor aceita o resultado e marca `selfReported` (pendência na ADR 0011), por isso ele fica fora da prova.
+- **Simuladores prontos na web e no app (2026-12-16):** `excel`, `dialog`, `ordem`, `pose`, `sortg`, `tapw`, `liga` e `crm`. São as atividades das aulas dentro da prática: concluir vale acerto; "Não consegui, seguir sem concluir" vale erro. O `mic_pitch` (microfone) só existe no app.
+- **Simulador sem tela** (`saldo`, `juros`, `tap_keyboard`, `build_chord`...): a pessoa só informa se conseguiu. A importação avisa (`simulator.unknown`).
 - **Rodada:** a prática do banco com `questionsPerRound` sorteia N questões por vez.
 
 ## Telas da aula
@@ -37,18 +39,34 @@ Campos comuns a todos os tipos:
 - **Confere rapidinho:** `check`, no mesmo formato de uma questão. É corrigido no app e não vale nota. Sem enunciado, recebe um padrão (por exemplo, "Ligue os pares.").
 - **Widget:** `widget {type, ...dados}`. Os tipos estão na tabela abaixo.
 
-| Widget | O que faz |
-|---|---|
-| `EXPLORE` | Ilustração tocável; conclui ao ver `need` partes |
-| `STEPS` | Passo a passo revelado um a um |
-| `FLIP` | Cartões "antes e depois" |
-| `CHAT` | Conversa simulada ramificada; só conclui num final bom |
-| `REFLECT` | Reflexão aberta, sem certo ou errado. **Privada do aluno: nunca aparece para o ADM da empresa** |
-| `SORTG` | Classificar tocando item e grupo |
-| `SIM` | Simulador com sliders |
-| `MODES` | Botões dos modos da câmera |
-| `PRON` | Cartões que falam a palavra em inglês |
-| `PHRASE` | Frases com tradução e áudio |
+Formatos prontos na web e no app desde 2026-12-16. A regra fica em `packages/shared/src/activity.ts` (e `sheet-sim.ts` para a planilha), igual nos dois; as telas só desenham.
+
+| Widget | O que faz | Conclui quando |
+|---|---|---|
+| `SORTG` | Classificar cada item num grupo | acerta todos |
+| `SLOTS` | Montar a frase por partes | acerta todas |
+| `POSE`, `PALCO` | Escolher a postura | acerta todas |
+| `LIGA` | Ligar cada item ao par | acerta todos |
+| `LACUNA` | Completar a frase com as peças | acerta todas |
+| `CRM` | Registrar o atendimento e confirmar com o cliente | acerta todos |
+| `ETICA4` | As quatro perguntas da decisão ética | acerta todas |
+| `MEDIDOR`, `BAT` | Escolhas que sobem ou descem um medidor | termina na meta |
+| `KPI` | Atender ligações equilibrando TMA, FCR e nota | os três na meta |
+| `CHAT` | Conversa simulada ramificada | chega num final bom |
+| `ORDEM` | Colocar os passos em ordem | ordem completa |
+| `TAPW` | Marcar palavras da frase (ou onde vem a pausa) | acerta todas as frases |
+| `FLIP` | Cartões "antes e depois" | vira todos |
+| `STEPS` | Passo a passo revelado um a um | revela todos |
+| `RESP` | Respiração 4-4-4 guiada | termina as voltas |
+| `REFLECT` | Reflexão aberta. **Reflexão privada do aluno: nunca aparece para o administrador (ADM) da empresa**; o texto não é enviado nem guardado | preenche e junta |
+| `KANBAN` | Quadro com limite de tarefas em andamento | tudo em "Feito" |
+| `XL` | Planilha interativa com fórmulas, formatos, filtro, gráfico, impressão e arquivo | cumpre os passos |
+
+- **Errou:** a tela explica o motivo e deixa tentar de novo, sem limite.
+- **Pular:** a aula tem "Pular atividade", para ninguém ficar preso.
+- **Ordem das opções:** o conteúdo traz a certa primeiro; a tela embaralha, sempre do mesmo jeito.
+- **Vídeo:** o "confere rapidinho" aparece quando o vídeo termina.
+- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `SIM`, `MODES`, `PRON`, `PHRASE` e os formatos da Escola e de Música (`K*`, `F*`, `GROOVE`...).
 
 O widget `VIDEO` é a exceção: a importação o transforma em etapa de vídeo (ver importacao-de-conteudo.md).
 

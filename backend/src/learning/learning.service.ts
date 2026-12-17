@@ -248,6 +248,8 @@ export class LearningService {
           durationSeconds: lesson.durationSeconds,
           minWatchPct: lesson.minWatchPct,
         },
+        // "confere rapidinho" do vídeo: corrigido no aparelho e sem nota, por isso vai com a resposta
+        check: (lesson.content as { check?: unknown } | null)?.check ?? null,
       };
     }
     if (lesson.type === 'PRACTICE') {

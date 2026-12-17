@@ -14,6 +14,8 @@ export * from './exam';
 export * from './narration';
 export * from './visual';
 export * from './sheet';
+export * from './sheet-sim';
+export * from './activity';
 export * from './scene';
 export type { CharacterMood } from './characters';
 export * as tokens from './tokens';

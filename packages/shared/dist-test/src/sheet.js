@@ -1,11 +1,15 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.letter = exports.CHART_COLORS = void 0;
 exports.parseRange = parseRange;
+exports.dateSerial = dateSerial;
+exports.timeSerial = timeSerial;
 exports.cellValue = cellValue;
 exports.sheetView = sheetView;
 exports.pieSlices = pieSlices;
-const CHART_COLORS = ['#4c9aff', '#ffb020', '#34d399', '#f472b6', '#9b7bff', '#fb7185', '#22d3ee'];
+exports.CHART_COLORS = ['#4c9aff', '#ffb020', '#34d399', '#f472b6', '#9b7bff', '#fb7185', '#22d3ee'];
 const letter = (c) => String.fromCharCode(65 + c);
+exports.letter = letter;
 /** "B2:B4" → limites (linhas e colunas a partir de 0) */
 function parseRange(r) {
     const m = r.trim().toUpperCase().match(/^([A-Z])(\d+)(?::([A-Z])(\d+))?$/);
@@ -16,14 +20,28 @@ function parseRange(r) {
     return { c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c), r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r) };
 }
 const inRange = (ref, c, r) => { const g = parseRange(ref); return !!g && c >= g.c1 && c <= g.c2 && r >= g.r1 && r <= g.r2; };
-/** "1250000" e "0,25" são números; "R$ 99,00", "15.03.2026" e "650 reais" são texto, como no Excel. */
-const numberOf = (s) => (/^\s*[-+]?\d+(,\d+)?\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : null);
+/** "1250000" e "0,25" são números; "R$ 99,00", "15.03.2026", "650 reais" e " 120" (espaço antes) são texto, como nas aulas. */
+const numberOf = (s) => (/^[-+]?\d+(,\d+)?\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : null);
+/** "05/03/2025" vira o número de série do Excel (a data soma dias, como lá); data impossível é texto. */
+function dateSerial(s) {
+    const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m)
+        return null;
+    const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const t = new Date(Date.UTC(y, mo - 1, d));
+    return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t.getTime() / 86400000 + 25569 : null;
+}
+/** "09:30" vira fração do dia. */
+function timeSerial(s) {
+    const m = s.trim().match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/);
+    return m && Number(m[1]) < 24 ? (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86400 : null;
+}
 const ERR = '#NOME?';
 /** Valor de uma célula (calcula a fórmula; devolve o código de erro do Excel quando não dá). */
 function cellValue(data, c, r, depth = 0) {
     const raw = data[r]?.[c] ?? '';
     if (!raw.startsWith('='))
-        return numberOf(raw) ?? raw;
+        return numberOf(raw) ?? dateSerial(raw) ?? timeSerial(raw) ?? raw;
     if (depth > 20)
         return '#REF!';
     try {
@@ -36,10 +54,11 @@ function cellValue(data, c, r, depth = 0) {
 class SheetError extends Error {
 }
 class Formula {
-    constructor(src, data, depth) {
+    constructor(source, data, depth) {
         this.data = data;
         this.depth = depth;
         this.i = 0;
+        const src = source.replace(/\$/g, '');
         this.t = src.toUpperCase().match(/\d+(?:,\d+)?|[A-ZÀ-Ú][A-ZÀ-Ú0-9.]*|[-+*/():;]/g) ?? [];
         if (this.t.join('') !== src.toUpperCase().replace(/\s+/g, ''))
             throw new SheetError(ERR);
@@ -132,15 +151,23 @@ class Formula {
         }
     }
 }
-function format(v, fmt) {
+const thousands = (n, dec) => { const [i, d] = Math.abs(n).toFixed(dec).split('.'); return `${i.replace(/\B(?=(\d{3})+$)/g, '.')}${d ? `,${d}` : ''}`; };
+function format(v, fmt, dec, raw) {
     if (typeof v !== 'number')
         return v;
-    if (fmt === 'moeda') {
-        const [i, d] = Math.abs(v).toFixed(2).split('.');
-        return `${v < 0 ? '-' : ''}R$ ${i.replace(/\B(?=(\d{3})+$)/g, '.')},${d}`;
+    if (fmt === 'data' || (raw && fmt !== 'moeda' && fmt !== 'pct' && dateSerial(raw) !== null)) {
+        const d = new Date(Math.round((v - 25569) * 86400000));
+        return [String(d.getUTCDate()).padStart(2, '0'), String(d.getUTCMonth() + 1).padStart(2, '0'), d.getUTCFullYear()].join('/');
     }
+    if (fmt === 'moeda')
+        return `${v < 0 ? '-' : ''}R$ ${thousands(v, dec ?? 2)}`;
     if (fmt === 'pct')
-        return `${String(Math.round(v * 10000) / 100).replace('.', ',')}%`;
+        return `${dec !== undefined ? (v * 100).toFixed(dec).replace('.', ',') : String(Math.round(v * 10000) / 100).replace('.', ',')}%`;
+    if (dec !== undefined)
+        return v.toFixed(dec).replace('.', ',');
+    // o que foi digitado aparece como foi digitado; só o resultado de fórmula é arredondado
+    if (raw && !raw.startsWith('='))
+        return raw.trim();
     return String(Math.round(v * 100) / 100).replace('.', ',');
 }
 const EXT = { pdf: '.pdf', csv: '.csv' };
@@ -148,8 +175,8 @@ const EXT = { pdf: '.pdf', csv: '.csv' };
 function sheetView(s) {
     const nCols = Math.min(26, Math.max(s.cols ?? 0, ...s.data.map((r) => r.length)));
     const styleOf = (c, r) => Object.assign({}, ...Object.entries(s.style ?? {}).filter(([k]) => inRange(k, c, r)).map(([, v]) => v));
-    const shown = s.data.map((_, r) => Array.from({ length: nCols }, (_x, c) => { const v = cellValue(s.data, c, r); return { v, text: format(v, styleOf(c, r).fmt) }; }));
-    const columns = Array.from({ length: nCols }, (_x, c) => ({ letter: letter(c), width: s.cw?.[letter(c)] ?? Math.min(26, Math.max(8, ...shown.map((r) => r[c].text.length + 2))) }));
+    const shown = s.data.map((_, r) => Array.from({ length: nCols }, (_x, c) => { const v = cellValue(s.data, c, r); const st = styleOf(c, r); return { v, text: format(v, st.fmt, st.dec, s.data[r][c]) }; }));
+    const columns = Array.from({ length: nCols }, (_x, c) => ({ letter: (0, exports.letter)(c), width: s.cw?.[(0, exports.letter)(c)] ?? Math.min(26, Math.max(8, ...shown.map((r) => r[c].text.length + 2))) }));
     const fCol = s.flt ? s.flt[0].toUpperCase().charCodeAt(0) - 65 : -1;
     const rows = shown.flatMap((cells, r) => {
         if (s.flt && r > 0 && cells[fCol]?.text.trim() !== s.flt[1])
@@ -161,11 +188,11 @@ function sheetView(s) {
                     const marks = Object.entries(s.hl ?? {}).filter(([k]) => inRange(k, c, r)).map(([, m]) => m);
                     const num = typeof v === 'number';
                     return {
-                        ref: `${letter(c)}${r + 1}`,
+                        ref: `${(0, exports.letter)(c)}${r + 1}`,
                         // coluna estreita demais para um número: o Excel mostra #####
                         text: num && text.length > columns[c].width ? '#'.repeat(Math.max(3, Math.floor(columns[c].width))) : `${text}${r === 0 && text && (s.fon || s.flt) ? ' ▾' : ''}`,
                         align: st.al ?? (num ? 'right' : 'left'),
-                        bold: !!st.b, big: (st.fs ?? 0) > 14, border: !!st.bd,
+                        bold: !!st.b, italic: !!st.i, big: (st.fs ?? 0) > 14, border: !!st.bd,
                         mark: marks.includes('ok') ? 'ok' : marks.includes('bad') ? 'bad' : marks.includes('rg') ? 'range' : null,
                         selected: marks.includes('sel') || (!!s.sel && inRange(s.sel, c, r)),
                     };
@@ -176,9 +203,9 @@ function sheetView(s) {
     const raw = one ? (s.data[one.r1]?.[one.c1] ?? '') : '';
     return {
         columns, rows,
-        formula: one && raw ? { ref: `${letter(one.c1)}${one.r1 + 1}`, text: raw } : null,
+        formula: one && raw ? { ref: `${(0, exports.letter)(one.c1)}${one.r1 + 1}`, text: raw } : null,
         file: s.file?.name ? { name: `${s.file.name}${EXT[s.file.fmt ?? ''] ?? '.xlsx'}`, saved: s.file.saved !== false } : null,
-        notes: [...(s.flt ? [`Filtro: ${s.flt[1]}`] : []), ...(s.frz === 'row' ? ['1ª linha congelada'] : s.frz === 'col' ? ['1ª coluna congelada'] : [])],
+        notes: [...(s.flt ? [`Filtro: ${s.flt[1]}`] : []), ...(s.frz === 'row' ? ['1ª linha congelada'] : s.frz === 'col' ? ['1ª coluna congelada'] : s.frz === 'both' ? ['1ª linha e 1ª coluna congeladas'] : [])],
         chart: chartOf(s),
     };
 }
@@ -197,10 +224,10 @@ function chartOf(s) {
     const max = Math.max(...items.map((i) => i.value), 1);
     const total = items.reduce((a, i) => a + i.value, 0) || 1;
     return {
-        type: s.chart.type === 'pie' ? 'pie' : 'col', title: s.chart.title ?? '', labels: !!s.chart.lab,
+        type: s.chart.type === 'pie' ? 'pie' : 'col', title: s.chart.title ?? '', labels: !!s.chart.lab, legend: s.chart.leg ? s.chart.sname || s.data[g.r1]?.[g.c2] || 'Série 1' : null,
         items: items.map((i, k) => ({
             ...i, text: format(i.value), pct: Math.max(0, (i.value / max) * 100), share: i.value / total,
-            color: s.chart.type === 'pie' ? CHART_COLORS[k % CHART_COLORS.length] : typeof s.chart.col === 'number' && s.chart.col !== k ? '#b8c0d0' : CHART_COLORS[0],
+            color: s.chart.type === 'pie' ? exports.CHART_COLORS[k % exports.CHART_COLORS.length] : typeof s.chart.col === 'number' && s.chart.col !== k ? '#b8c0d0' : s.chart.tint ?? exports.CHART_COLORS[0],
         })),
     };
 }
