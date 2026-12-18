@@ -3425,9 +3425,23 @@ const ehEscola=()=>!!(V.c&&V.c.t&&V.c.t.g==='escola');
 function narrText(){if(V.screen==='aula'&&V.node&&V.node.unit){const s=V.node.unit.slides[V.si],st=(V.ws||{})[V.si]||{},W=s.w&&VW[s.w];if(st.ph==='chk'&&s.chk)return s.chk.q;if(W&&W.nar)return W.nar(st,s);return s.say||`${s.h}. ${s.p||''}`}
  if(V.screen==='lesson'&&V.q){const it=V.q[V.i];if(!it)return'';if(V.fb)return(V.fb.ok?'Muito bem! ':'Ainda não. ')+(it.e||'');return it.say||it.q}return''}
 let _nt='',_nk='';
-function narrHook(){document.querySelectorAll('.narrbtn').forEach(x=>x.remove());if(!ehEscola()||!['aula','lesson'].includes(V.screen)){_nt='';return}
- const h=document.querySelector('.phead');if(h){const b=document.createElement('button');b.className='narrbtn';b.setAttribute('data-act','narr');b.setAttribute('aria-label','Ouvir a narração');b.innerHTML=IC.speaker;h.appendChild(b)}
- if((PATHS[V.c.path]||{}).narr!=='auto')return;const t=narrText(),k=V.screen+'|'+(V.node?V.node.id:'')+'|'+V.si;if(t&&t!==_nt){falar(t,k===_nk);_nt=t;_nk=k}}
+function narrExpl(){const s=V.node.unit.slides[V.si],st=(V.ws||{})[V.si]||{},parts=splitP(s.p),pi=Math.min(st.pi||0,parts.length-1);if(s.say)return s.say;if(pi>0)return parts[pi];const h=String(s.h||'').trim();return h?(/[.!?…:]$/.test(h)?h:h+'.')+' '+(parts[0]||''):(parts[0]||'')}
+/* fala da tela nova: primeiro a explicação, depois a pergunta (decisão do cliente 2026-12-18: a explicação é falada antes de responder, em toda a Escola) */
+function narrTela(){const s=V.node.unit.slides[V.si],st=(V.ws||{})[V.si]||{},W=s.w&&VW[s.w],parts=splitP(s.p),pi=Math.min(st.pi||0,parts.length-1),more=pi<parts.length-1;if(st.ph==='chk'&&s.chk)return s.chk.q;let q=(!more&&W&&W.nar)?W.nar(st,s):'';let ex=narrExpl();if(q){const nq=String(q).toLowerCase();ex=ex.split(/(?<=[.!?…])\s+/).filter(f=>!nq.includes(f.toLowerCase().replace(/[.!?…]+$/,'').trim())).join(' ')}return [ex,q].filter(Boolean).join(' ')}
+let _sk='',_lk=null,_lkT=0;
+const narrKey=()=>{const s=V.node.unit.slides[V.si],st=(V.ws||{})[V.si]||{},parts=splitP(s.p);return 'a|'+V.node.id+'|'+V.si+'|'+Math.min(st.pi||0,parts.length-1)+'|'+(st.ph||'')};
+function ouvLock(){document.querySelectorAll('.ouvchip').forEach(x=>x.remove());const vw=document.querySelector('.wrap .vw');if(!vw)return;const _s=V.screen==='aula'&&V.node&&V.node.unit?V.node.unit.slides[V.si]:null,_st=_s?((V.ws||{})[V.si]||{}):{},_pp=_s?splitP(_s.p):[''],_more=_s&&Math.min(_st.pi||0,_pp.length-1)<_pp.length-1&&!S.done[V.node.id];if(_more){vw.classList.add('ouvindo');return}
+ if(V.screen==='aula'&&_lk&&_lk===narrKey()){vw.classList.add('ouvindo');const c=document.createElement('button');c.className='ouvchip';c.setAttribute('data-act','ouvpular');c.innerHTML=`<i>${IC.speaker}</i><span>Ouça a explicação</span><b>Pular</b>`;vw.parentNode.insertBefore(c,vw);const bb=document.querySelector('.guide .bubble');if(bb&&!bb.dataset.ouv){bb.dataset.ouv=bb.innerHTML;bb.textContent='Primeiro, escute a explicação.'}}else{vw.classList.remove('ouvindo');const bb=document.querySelector('.guide .bubble');if(bb&&bb.dataset.ouv){bb.innerHTML=bb.dataset.ouv;delete bb.dataset.ouv}}}
+function narrHook(){document.querySelectorAll('.narrbtn').forEach(x=>x.remove());if(!ehEscola()||!['aula','lesson'].includes(V.screen)){_nt='';_sk='';_lk=null;return}
+ const h=document.querySelector('.phead');if(h){const b=document.createElement('button');b.className='narrbtn';b.setAttribute('data-act','narr');b.setAttribute('aria-label','Ouvir a explicação');b.innerHTML=IC.speaker;h.appendChild(b)}
+ if(S.cfg&&S.cfg.narrOff){_lk=null;ouvLock();return}
+ if(V.screen==='aula'&&V.node&&V.node.unit){const s=V.node.unit.slides[V.si],st=(V.ws||{})[V.si]||{},W=s.w&&VW[s.w],sk=narrKey();
+  if(sk!==_sk){_sk=sk;const t=narrTela();if(t){falar(t,false);_nt=narrText()}
+   const parts=splitP(s.p),more=Math.min(st.pi||0,parts.length-1)<parts.length-1,seen=!!S.done[V.node.id];
+   if(W&&!more&&st.ph!=='chk'&&!seen&&!W.done(st,s)&&!(st.r>0)){_lk=sk;clearTimeout(_lkT);const ms=Math.min(26000,900+t.length*62);_lkT=setTimeout(()=>{if(_lk===sk){_lk=null;ouvLock()}},ms)}else _lk=null}
+  else{const t=narrText();if(t&&t!==_nt){falar(t,true);_nt=t}}
+  ouvLock();return}
+ const t=narrText();if(t&&t!==_nt){falar(t,false);_nt=t}}
 const kNext=(st,fn,ms)=>setTimeout(()=>{if(V.screen==='aula'&&V.ws&&V.ws[V.si]===st){fn();render(false)}},ms);
 
 /* ---------- arte com volume (degradês, brilho e sombra) ---------- */
@@ -3645,7 +3659,7 @@ Object.assign(KW,{circulo:['CÍRCULO',[],'o'],quadrado:['QUADRADO',[],'o'],trian
 Object.assign(VN,{B:'bê',C:'cê',D:'dê',G:'guê',L:'éle',P:'pê',S:'ésse'});
 const KOBJ=['bola','pato','estrela','ovo','uva','sapo','gato','abelha'],KFORM=['circulo','quadrado','triangulo','retangulo'];
 const kGroup=(k,n,out=0,cols=5)=>`<div class="kgrp" style="grid-template-columns:repeat(${Math.min(n,cols)},minmax(0,${cols===3?44:40}px))" role="img" aria-label="${n} figuras">${Array.from({length:n},(_,i)=>`<span class="${i>=n-out?'out':''}">${KIMG(k)}</span>`).join('')}</div>`;
-const kTok=x=>{const[k,sc]=String(x).split('@');return KART[k]?(sc?`<span class="ksc" style="--s:${sc}">${KIMG(k)}</span>`:KIMG(k)):`<b class="knum ${String(x).length>9?'xs':String(x).length>2?'sm':''}">${x}</b>`};
+const kTok=x=>{const[k,sc]=String(x).split('@');return KART[k]?(sc?`<span class="ksc" style="--s:${sc}">${KIMG(k)}</span>`:KIMG(k)):(()=>{const L=String(x).length,w=Math.max(...String(x).split(/\s+/).map(y=>y.length));const c=L<=2?'':(L<=7&&w<=7)?'kt-m':(L<=12&&w<=10)?'kt-s':(L<=22&&w<=12)?'kt-xs':'kt-xxs';return `<b class="knum ktxt ${c}">${x}</b>`})()};
 const kOpts=n=>shuffle([n,n+1,n>1?n-1:n+2]);
 const kHit=(s,msg,ms=1900)=>{s.hit=1;s.bad=null;sfx(true);falar(msg);kNext(s,()=>{s.r=(s.r||0)+1;s.hit=0;s.tp=null;s.op=null;s.pk=null},ms)};
 const kNumBtns=(s,n)=>{if(!s.op)s.op=kOpts(n);return `<div class="ktiles">${s.op.map(v=>`<button class="ktile ${s.hit&&v===n?'ok':''} ${s.bad===v?'bad':''}" data-act="vw" data-v="n:${v}">${v}</button>`).join('')}</div>`};
@@ -8438,6 +8452,29 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rsp-c{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#ffc4d4,#ff5f8f);box-shadow:0 0 0 10px rgba(255,95,143,.15);transition:transform 4s linear;transform:scale(.6);display:grid;place-items:center;color:#4a0f24;font-weight:900;font-size:26px}
 .rsp-c.in{transform:scale(1.15)}.rsp-c.hold{transform:scale(1.15)}.rsp-c.out{transform:scale(.6)}
 .rsp-t{margin-top:16px;font-size:18px;font-weight:800;text-align:center}.rsp-n{font-size:12px;color:#94a3b8;margin-top:4px;text-align:center}
+
+/* ===== textos das atividades da Escola: legíveis, sem quebrar palavra no meio (ajuste 2026-12-18) ===== */
+.knum.ktxt{display:block;max-width:100%;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:none;background:none;padding:0 4px}
+.knum.kt-m{font-size:30px!important}
+.knum.kt-s{font-size:22px!important;line-height:1.15}
+.knum.kt-xs{font-size:17px!important;line-height:1.2}
+.knum.kt-xxs{font-size:14px!important;line-height:1.25}
+.ksitem .knum.kt-m{font-size:34px!important}.ksitem .knum.kt-s{font-size:24px!important}.ksitem .knum.kt-xs{font-size:19px!important}.ksitem .knum.kt-xxs{font-size:15px!important}
+.kcard.pic .knum.ktxt{color:#fff;text-shadow:none;letter-spacing:.01em}
+.kcard.pic:has(.ktxt){min-height:64px;padding:10px 8px}
+.kgrid.g2 .kcard.pic:has(.ktxt){min-height:60px}
+.kcard.pic.ok .knum.ktxt{color:#eafff1}
+.kname.fr{font-size:22px;letter-spacing:.01em;line-height:1.3;padding:12px 18px;max-width:100%}
+.ksitem{max-width:100%}
+
+/* trava leve: enquanto a explicação é falada, a atividade espera (ajuste 2026-12-18) */
+.vw.ouvindo{opacity:.45;pointer-events:none;filter:saturate(.6);transition:opacity .3s}
+.ouvchip{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 4px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,210,61,.35);background:rgba(255,210,61,.1);color:#ffe8a3;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.ouvchip i{display:grid;place-items:center;width:22px;height:22px;animation:ouvp 1.1s ease-in-out infinite}
+.ouvchip i svg{width:20px;height:20px}
+.ouvchip span{flex:1;text-align:left}
+.ouvchip b{font-weight:800;color:#ffd23d;padding:4px 10px;border-radius:10px;background:rgba(255,210,61,.16)}
+@keyframes ouvp{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
 </style>`);
 /* resp: respiração guiada 4-4-4 (inspira 4, segura 4, solta 4) */
 VW.resp={say:(s,sl)=>s.done?'Respiração concluída!':'Vamos respirar juntos.',
@@ -13750,6 +13787,485 @@ const N4P={u:'n4',title:'Dividir em partes iguais',free:false,col:'#45d483',prac
 KMAT7N[KMAT7N.findIndex(x=>x.u==='b3')]=B3P;
 KMAT3N[KMAT3N.findIndex(x=>x.u==='n4')]=N4P;
 
+/* ===================== LOTE 78 · EXPLICAÇÃO ANTES DE RESPONDER (decisão do cliente 2026-12-18) =====================
+ Cada tela com atividade que pedia resposta sem explicar nada antes ganha uma explicação curta, falada antes da pergunta.
+ A instrução original continua no fim. Palavras em inglês vão entre [[ ]] para a voz em inglês; na tela, os colchetes somem. */
+function xpl(A,u,si,t){const U=(A||[]).find(x=>x.u===u);if(!U||!U.slides[si])return;const S=U.slides[si];if(S.__xpl)return;const prev=U.slides.slice(0,si).some(z=>String(z.__p0!=null?z.__p0:(z.p||'')).split(/\s+/).length>=12);if(prev)return;S.__xpl=1;const o=String(S.p||'').trim();S.__p0=o;S.p=t+(o?' '+o:'')}
+xpl(KLETRAS,"k2",0,"As palavras são feitas de pedacinhos chamados sílabas. Fale a palavra bem devagar, batendo uma palma para cada pedacinho: BO-LA tem duas palmas.");
+xpl(KLETRAS,"k2",1,"Às vezes aparece um pedacinho a mais, que não faz parte da palavra. Fale a palavra devagar e deixe de fora o pedacinho que não combina.");
+xpl(KLETRAS,"k2",2,"Palavras maiores têm mais pedacinhos. MA-CA-CO tem três: bata três palmas enquanto fala.");
+xpl(KLETRAS,"k3",0,"Cada palavra escrita combina com um desenho. Olhe a primeira letra para ajudar: BOLA começa com B, GATO começa com G.");
+xpl(KLETRAS,"k3",1,"Para escrever uma palavra, escute os sons dela bem devagar. Cada som vira um pedacinho: PA-TO.");
+xpl(KLETRAS,"k6",0,"O nome de cada pessoa começa com uma letra, e ela é sempre maiúscula, a letra grande. ANA começa com A.");
+xpl(KLETRAS,"k6",1,"Para saber quantas letras tem um nome, aponte e conte uma por uma: A, N, A. ANA tem três letras.");
+xpl(KLETRAS,"k6",2,"Escrever um nome é colocar as letras na ordem certa. Se a ordem muda, a palavra muda também.");
+xpl(KLETRAS,"k7",0,"Uma frase é um grupo de palavras que conta alguma coisa. Primeiro vem quem faz, depois o que faz: O PATO NADA.");
+xpl(KLETRAS,"k7",1,"Numa frase, todas as palavras precisam combinar. Se uma palavra não faz sentido ali, ela é a intrusa.");
+xpl(KLETRAS,"l13",0,"A adivinha é uma pergunta com pistas escondidas. Pense em uma coisa que combine com todas as pistas ao mesmo tempo.");
+xpl(KMAT,"m1",0,"Para contar, toque em cada figura uma vez só e fale um número para cada toque: um, dois, três. O último número que você falar é quantas figuras tem.");
+xpl(KMAT,"m1",1,"Com mais figuras, conte com calma, uma de cada vez, sem pular nenhuma e sem contar duas vezes.");
+xpl(KMAT,"m1",2,"Cada número tem um desenho. O 10 é o único com dois números juntos: o 1 e o 0. Escute o nome e procure o desenho certo.");
+xpl(KMAT,"m3",0,"Juntar é somar. Coloque os dois grupos juntos e conte tudo, do começo ao fim.");
+xpl(KMAT,"m3",1,"Tirar é subtrair. Algumas figuras vão embora, e você conta só as que ficaram.");
+xpl(KMAT,"m5",0,"O círculo é redondo e não tem cantos. O triângulo tem três lados. O quadrado tem quatro lados iguais. O retângulo tem quatro lados: dois compridos e dois curtos.");
+xpl(KMAT,"m5",1,"As figuras estão nas coisas do dia a dia. A bola é redonda como o círculo, e o dado tem lados quadrados.");
+xpl(KMAT,"m7",0,"Em cima é acima de alguma coisa. Embaixo é abaixo. Ao lado é bem juntinho, do lado.");
+xpl(KMAT,"m7",1,"Dentro é na parte de dentro, como a bola na caixa. Fora é do lado de fora. Perto é pertinho, e longe é bem distante.");
+xpl(KMAT,"m8",0,"Para comparar tamanhos, olhe as coisas lado a lado. A maior ocupa mais espaço, e a fita mais comprida vai mais longe.");
+xpl(KMAT,"m12",0,"Numa corrida, quem chega primeiro fica em 1º lugar. Depois vem o 2º, o segundo, e o 3º, o terceiro.");
+xpl(KHIS,"h1",0,"Todo mundo cresce aos poucos: primeiro é bebê, depois criança, depois adulto e, mais tarde, idoso.");
+xpl(KHIS,"h2",0,"Na família, os avós nasceram antes dos pais, e os pais nasceram antes dos filhos.");
+xpl(KHIS,"h3",0,"Na escola, o lápis serve para escrever, o livro para ler e a mochila para guardar o material.");
+xpl(KHIS,"h3",1,"Combinados são regras que a turma faz junto para todo mundo aprender e se respeitar. Ouvir e ajudar pode. Machucar e atrapalhar não pode.");
+xpl(KHIS,"h3",2,"O dia na escola tem uma ordem: arrumar a mochila, ter aula, fazer o lanche e, no fim, voltar para casa.");
+xpl(KHIS,"h4",0,"A pipa voa com o vento, o pião gira no chão e a corda serve para pular.");
+xpl(KHIS,"h4",1,"Muitas brincadeiras passam dos avós para os netos, como pipa, pião e corda. O videogame é bem mais novo.");
+xpl(KHIS,"h5",0,"Ontem já passou, hoje é agora e amanhã ainda vai chegar. O dia também tem uma ordem: manhã, tarde e noite.");
+xpl(KHIS,"h5",1,"O dia que já passou se chama ontem. O dia que ainda vai chegar se chama amanhã.");
+xpl(KGEO,"g1",0,"A casa é dividida em cômodos, e cada um tem um uso. No quarto a gente dorme, na cozinha faz a comida, no banheiro toma banho e na sala conversa.");
+xpl(KGEO,"g1",1,"Na cozinha ficam as coisas de comer e cozinhar. No banheiro ficam as coisas de limpar o corpo.");
+xpl(KGEO,"g1",2,"Toda casa fica em uma rua e tem um número. O nome da rua e o número da casa formam o endereço, que ajuda o carteiro a achar a casa.");
+xpl(KGEO,"g3",0,"O tempo muda todo dia. Com sol, o céu fica claro. Com chuva, cai água das nuvens. Nublado é quando tem muitas nuvens, mas não chove.");
+xpl(KGEO,"g4",0,"O bairro tem lugares com usos diferentes: na padaria compramos pão, na escola estudamos, no hospital cuidam de quem está doente e na praça brincamos.");
+xpl(KEDM1,"d2",0,"Para fazer as coisas, seguimos passos numa ordem. Se trocar a ordem, não dá certo: não dá para enxaguar a boca antes de escovar os dentes!");
+xpl(KEDM1,"d3",0,"O computador tem partes. O monitor é a tela. O teclado tem as letras. O mouse mexe a setinha. E o gabinete é a caixa onde fica o cérebro do computador.");
+xpl(KEDM1,"d3",1,"Cada parte do computador tem uma função: o teclado serve para escrever, o monitor mostra as imagens, a caixa de som toca o som e a impressora passa o desenho para o papel.");
+xpl(KEDM1,"d3",2,"Existem muitas máquinas digitais. O celular liga e tira foto, o tablet tem uma tela grande de tocar, a TV passa filmes e o robô segue os comandos que a gente dá.");
+xpl(KING1,"i1",0,"Em inglês, de manhã a gente diz [[good morning]], na hora de dormir diz [[good night]] e, para dizer oi, diz [[hello]].");
+xpl(KING1,"i1",1,"Palavras mágicas em inglês: [[hello]] é olá, [[goodbye]] é tchau, [[thank you]] é obrigado e [[please]] é por favor.");
+xpl(KING1,"i2",0,"Cada cor tem um nome em inglês. Escute o nome, repita baixinho e toque na cor.");
+xpl(KING1,"i2",1,"[[Red]] é vermelho, [[blue]] é azul, [[yellow]] é amarelo, [[green]] é verde, [[orange]] é laranja e [[pink]] é rosa.");
+xpl(KING1,"i3",0,"Em inglês, os números de um a cinco são [[one]], [[two]], [[three]], [[four]] e [[five]].");
+xpl(KING1,"i3",1,"De seis a dez, em inglês: [[six]], [[seven]], [[eight]], [[nine]] e [[ten]].");
+xpl(KING1,"i3",2,"Lembre: [[one]] é 1, [[two]] é 2, [[three]] é 3, [[four]] é 4, [[five]] é 5, [[seven]] é 7, [[nine]] é 9 e [[ten]] é 10.");
+xpl(KING1,"i4",0,"Cada animal tem um nome em inglês: [[cat]] é gato, [[dog]] é cachorro e [[duck]] é pato.");
+xpl(KING1,"i4",1,"[[Cat]] é gato, [[dog]] é cachorro, [[duck]] é pato, [[frog]] é sapo, [[fish]] é peixe e [[bird]] é pássaro.");
+xpl(KCIE,"c1",0,"O nosso corpo tem cabeça, tronco com a barriga, dois braços com as mãos e duas pernas com os pés.");
+xpl(KCIE,"c1",1,"Cada parte do corpo ajuda em alguma coisa: as pernas servem para correr, as mãos para segurar, na cabeça ficam os olhos e a boca, e nos pés a gente calça o tênis.");
+xpl(KCIE,"c1",2,"Temos dois olhos, um nariz e cinco dedos em cada mão. Você pode contar no seu próprio corpo!");
+xpl(KCIE,"c2",0,"Temos cinco sentidos. Com o nariz sentimos o cheiro, com as orelhas ouvimos, com os olhos vemos, com a boca sentimos o gosto e com a pele sentimos o toque.");
+xpl(KCIE,"c2",1,"Os olhos servem para ver, como ver o sol. As orelhas servem para ouvir, como ouvir o tambor.");
+xpl(KCIE,"c2",2,"O nariz serve para cheirar, como sentir o cheiro da flor. A boca sente o gosto, como o gosto da maçã.");
+xpl(KCIE,"c3",0,"Cuidar do corpo é ter higiene: escova para os dentes, sabonete para lavar as mãos e pente para o cabelo.");
+xpl(KCIE,"c9",0,"Cada lixo reciclável vai numa lixeira de uma cor: azul para papel, vermelho para plástico, amarelo para metal e verde para vidro.");
+xpl(KMAT2,"q2",0,"Para somar dezenas, junte primeiro as barras de dez e depois os cubinhos soltos. Vinte mais trinta: duas barras mais três barras dão cinco barras, que são cinquenta.");
+xpl(KMAT2,"n9",0,"Dividir é repartir em partes iguais: dê um para cada, de novo e de novo, até acabar. E uma dúzia é um grupo de doze.");
+xpl(KMAT2,"n9",1,"Metade é dividir em duas partes iguais: a metade de dez é cinco. Uma dúzia tem doze, e meia dúzia tem seis.");
+xpl(KCIE2,"e1",0,"A planta tem partes. A raiz fica embaixo da terra e puxa a água. O caule segura a planta em pé. A folha pega a luz do Sol. E da flor nasce o fruto.");
+xpl(KHIS2,"t2",0,"O ano tem doze meses, sempre na mesma ordem. Começa em janeiro e termina em dezembro.");
+xpl(KHIS2,"t2",1,"O calendário mostra os meses e os dias. O ano tem doze meses, e a semana tem sete dias.");
+xpl(KHIS2,"t2",2,"O calendário marca as festas: o Natal é em dezembro, e as festas juninas acontecem em junho.");
+xpl(KGEO2,"r5",0,"Sem água não existe vida: pessoas, animais e plantas precisam dela. Fechar a torneira economiza água, e o lixo jogado no rio suja a água de todos.");
+xpl(KGEO2,"g7",0,"As placas de trânsito dão avisos com desenhos e cores. A placa vermelha de PARE manda parar. Outras avisam que tem escola perto ou o que é proibido.");
+xpl(KGEO2,"g7",1,"Para atravessar a rua com segurança: pare na calçada, olhe para os dois lados, espere o sinal verde para o pedestre e atravesse na faixa.");
+xpl(KEDM2,"e5",0,"Nem todo link é seguro. Mensagens que prometem prêmio fácil ou coisa paga de graça costumam ser golpe. Na dúvida, não clique e chame um adulto.");
+xpl(KING2,"i1",0,"As partes do rosto em inglês: [[eye]] é olho, [[nose]] é nariz, [[ear]] é orelha, [[mouth]] é boca e [[hand]] é mão.");
+xpl(KING2,"i1",1,"[[Touch]] quer dizer toque, e [[clap your hands]] quer dizer bata palmas. Escute o comando e faça.");
+xpl(KING2,"i1",2,"[[Eye]] é olho, [[nose]] é nariz, [[mouth]] é boca, [[ear]] é orelha e [[hand]] é mão.");
+xpl(KING2,"i2",0,"Os brinquedos em inglês: [[ball]] é bola, [[kite]] é pipa, [[car]] é carro, [[bike]] é bicicleta e [[top]] é pião.");
+xpl(KING2,"i2",1,"Em inglês, a cor vem antes da coisa: [[a red ball]] é uma bola vermelha, e [[a blue car]] é um carro azul.");
+xpl(KING2,"i2",2,"[[Ball]] é bola, [[kite]] é pipa, [[car]] é carro e [[bike]] é bicicleta.");
+xpl(KING2,"i3",0,"Comidas em inglês: [[apple]] é maçã, [[banana]] é banana, [[grapes]] é uva, [[carrot]] é cenoura, [[bread]] é pão e [[milk]] é leite.");
+xpl(KING2,"i3",1,"[[Apple]] é maçã, [[grapes]] é uva, [[carrot]] é cenoura, [[bread]] é pão e [[milk]] é leite.");
+xpl(KING2,"i4",0,"No céu, em inglês: [[sun]] é sol, [[rain]] é chuva, [[cloud]] é nuvem, [[moon]] é lua e [[star]] é estrela.");
+xpl(KING2,"i4",1,"[[Sun]] é sol, [[moon]] é lua, [[star]] é estrela, [[cloud]] é nuvem e [[rain]] é chuva.");
+xpl(KING2,"i5",0,"As formas em inglês: [[circle]] é círculo, [[square]] é quadrado, [[triangle]] é triângulo e [[rectangle]] é retângulo.");
+xpl(KING2,"i5",1,"[[Circle]] é círculo, [[square]] é quadrado, [[triangle]] é triângulo e [[rectangle]] é retângulo.");
+xpl(KEDM3,"d1",0,"O computador tem partes. O monitor é a tela. O teclado serve para digitar. O mouse mexe a setinha. E o gabinete guarda o processador, que é o cérebro do computador.");
+xpl(KING3,"i1",0,"O material escolar em inglês: [[pencil]] é lápis, [[book]] é livro, [[notebook]] é caderno, [[backpack]] é mochila, [[ruler]] é régua e [[chair]] é cadeira.");
+xpl(KING3,"i1",1,"Na aula de inglês, a professora pede coisas assim: [[open your book]] é abra o seu livro, [[take your pencil]] é pegue o seu lápis e [[sit down, please]] é sente-se, por favor.");
+xpl(KING3,"i1",2,"[[Pencil]] é lápis, [[book]] é livro, [[notebook]] é caderno, [[backpack]] é mochila, [[ruler]] é régua e [[chair]] é cadeira.");
+xpl(KING3,"i2",0,"Mais cores em inglês: [[purple]] é roxo, [[brown]] é marrom, [[black]] é preto e [[white]] é branco.");
+xpl(KING3,"i2",1,"As roupas em inglês: [[T-shirt]] é camiseta, [[coat]] é casaco e [[cap]] é boné.");
+xpl(KING3,"i3",0,"De onze a quinze, em inglês: [[eleven]], [[twelve]], [[thirteen]], [[fourteen]] e [[fifteen]]. Quase todos terminam em [[teen]].");
+xpl(KING3,"i3",1,"De dezesseis a dezenove também terminam em [[teen]]: [[sixteen]], [[seventeen]], [[eighteen]] e [[nineteen]]. E vinte é [[twenty]].");
+xpl(KING3,"i3",2,"Lembre: [[eleven]] é 11, [[twelve]] é 12, [[fifteen]] é 15 e [[twenty]] é 20.");
+xpl(KING3,"i4",0,"A casa em inglês: [[house]] é casa, [[bed]] é cama, [[sofa]] é sofá, [[shower]] é chuveiro e [[stove]] é fogão.");
+xpl(KING3,"i4",1,"[[House]] é casa, [[bed]] é cama, [[sofa]] é sofá, [[shower]] é chuveiro e [[stove]] é fogão.");
+xpl(KING3,"i5",0,"Bichos em inglês: [[cow]] é vaca, [[chicken]] é galinha, [[rabbit]] é coelho, [[lion]] é leão e [[butterfly]] é borboleta.");
+xpl(KING3,"i5",1,"[[Farm]] é fazenda e [[zoo]] é zoológico. A vaca e a galinha vivem na fazenda. O leão fica no zoológico.");
+xpl(KLP3N,"b1",0,"A carta tem partes numa ordem: primeiro o local e a data, depois a saudação, como \"Querida vó\", depois a mensagem, a despedida e, no fim, a assinatura.");
+xpl(KLP3N,"b1",1,"A carta vai em papel, dentro de um envelope com selo, e o carteiro entrega. O e-mail vai pela internet, tem o campo assunto e chega na hora.");
+xpl(KLP3N,"b1",2,"Para falar de algo pequeno, usamos o diminutivo, com -INHO: casinha. Para falar de algo grande, usamos o aumentativo, com -ÃO: casarão.");
+xpl(KLP3N,"b2",0,"A pontuação muda o jeito de ler a frase. O ponto final (.) dá uma informação. O ponto de exclamação (!) mostra emoção. O ponto de interrogação (?) faz uma pergunta.");
+xpl(KLP3N,"b3",0,"Uma notícia responde a perguntas: o quê aconteceu, quem participou, quando foi e onde foi.");
+xpl(KLP3N,"c1",0,"As lendas são histórias antigas do nosso folclore. O Curupira protege as matas e tem os pés virados para trás. O Saci tem uma perna só e gorro vermelho. A Iara é a sereia dos rios.");
+xpl(KLP3N,"d3",0,"A receita tem o modo de fazer, uma lista de passos em ordem. Os verbos dão ordens: coloque, junte, tampe, espere.");
+xpl(KMAT3N,"n5",0,"Os sólidos geométricos ocupam espaço. O cubo tem seis faces quadradas, como um dado. O cilindro parece uma lata. O cone tem ponta e base redonda. A pirâmide tem base e lados em triângulo.");
+xpl(KMAT3N,"p7",0,"Medimos o tempo com unidades de tamanhos diferentes. O segundo é o menor, depois vêm o minuto, a hora, o dia, a semana, o mês e o ano.");
+xpl(KMAT3N,"p7",1,"Uma hora tem 60 minutos, um dia tem 24 horas e um ano tem 12 meses.");
+xpl(KCIE3N,"q1",0,"Percebemos o mundo pelos sentidos: ouvimos com as orelhas e enxergamos com os olhos. Quem não ouve pode se comunicar com as mãos, em Libras, a língua brasileira de sinais.");
+xpl(KCIE3N,"q1",1,"Alguns hábitos protegem os olhos e as orelhas, e outros fazem mal. Som muito alto no fone machuca a audição, e olhar direto para o Sol machuca os olhos. Fazer pausas das telas ajuda.");
+xpl(KCIE3N,"q2",0,"A luz faz coisas incríveis. Quando bate no espelho, ela volta: isso é refletir. Quando a luz do Sol atravessa gotinhas de chuva, ela se separa em cores e forma o arco-íris.");
+xpl(KCIE3N,"v3",0,"Os animais se alimentam de formas diferentes. Herbívoros, como a vaca e o coelho, comem plantas. Carnívoros, como o leão e o gato, comem carne.");
+xpl(KHIS3N,"w2",0,"As cidades mudam com o tempo. Antes as pessoas usavam telefone com fio e mandavam cartas. Hoje usamos celular, e muitas cidades têm prédios altos.");
+xpl(KHIS3N,"w2",1,"Antigamente não existiam carros: as pessoas viajavam a cavalo ou em carroças, e muitas ruas eram de terra.");
+xpl(KHIS3N,"h3",0,"O município tem espaços públicos com funções diferentes. A prefeitura administra a cidade, a câmara faz as leis, a UBS cuida da saúde e a escola ensina.");
+xpl(KHIS3N,"h4",0,"O alimento faz um caminho até a nossa mesa: é plantado no campo, colhido, transportado, vendido na feira ou no mercado e, por fim, comido em casa.");
+xpl(KHIS3N,"h4",1,"Com novas tecnologias, alguns trabalhos mudaram. A carta virou e-mail e mensagem, a roupa lavada no rio passou para a máquina de lavar e o lampião foi trocado pela luz elétrica.");
+xpl(KHIS3N,"h5",0,"Algumas brincadeiras são bem antigas, como peteca, pipa e pião. Outras só existem hoje, como o videogame e o tablet.");
+xpl(KGEO3N,"g3",0,"O campo e a cidade produzem coisas diferentes. No campo se cria gado e se planta trigo. Na cidade ficam as fábricas e os prédios.");
+xpl(KEDM4,"e3",0,"Para pesquisar na internet, use poucas palavras importantes, as palavras-chave. Para saber o que o tamanduá come, busque: tamanduá alimentação.");
+xpl(KEDM4,"e3",1,"Nem tudo na internet é verdade. Fontes confiáveis, como museus e livros, dizem quem escreveu. Desconfie de mensagens sem autor ou que prometem milagre, e compare com outras fontes.");
+xpl(KEDM4,"e4",0,"Dados pessoais, como endereço e senha, ficam protegidos: não se compartilham. Foto de colega só com permissão. O seu desenho ou uma receita que você aprendeu podem ser compartilhados.");
+xpl(KEDM4,"e4",1,"Antes de postar, pense: é verdade? Pode magoar alguém? Tenho permissão? Dei crédito a quem criou? Só depois disso compartilhe.");
+xpl(KING4,"i1",0,"Os dias da semana em inglês: [[Monday]] é segunda, [[Tuesday]] é terça, [[Wednesday]] é quarta, [[Thursday]] é quinta, [[Friday]] é sexta, [[Saturday]] é sábado e [[Sunday]] é domingo.");
+xpl(KING4,"i1",1,"Os meses em inglês parecem com o português: [[January]] é janeiro, [[April]] é abril, [[July]] é julho e [[December]] é dezembro.");
+xpl(KING4,"i2",0,"Comidas em inglês: [[apple]] é maçã, [[banana]] é banana, [[cheese]] é queijo, [[egg]] é ovo e [[cake]] é bolo.");
+xpl(KING4,"i2",1,"Para dizer do que gosta, use [[I like]]: [[I like apples]] é eu gosto de maçãs. Para dizer que não gosta, use [[I don’t like]]. E [[do you like?]] pergunta se você gosta.");
+xpl(KING4,"i2",2,"[[I like]] é eu gosto. [[I don’t like]] é eu não gosto. [[Do you like?]] é você gosta? E a resposta [[yes, I do]] é sim, eu gosto.");
+xpl(KING4,"i3",0,"Os transportes em inglês: [[bus]] é ônibus, [[car]] é carro, [[plane]] é avião, [[boat]] é barco e [[bike]] é bicicleta.");
+xpl(KING4,"i3",1,"Para dizer como você vai a algum lugar, use [[by]]: [[by bus]] é de ônibus, [[by car]] é de carro, [[by bike]] é de bicicleta e [[by plane]] é de avião.");
+xpl(KING4,"i4",0,"Lugares da cidade em inglês: [[school]] é escola, [[bakery]] é padaria, [[hospital]] é hospital, [[park]] é praça, [[store]] é loja e [[museum]] é museu.");
+xpl(KING4,"i4",1,"[[School]] é escola, [[bakery]] é padaria, [[hospital]] é hospital, [[park]] é praça, [[store]] é loja e [[museum]] é museu.");
+xpl(KLP4N,"l6",0,"Toda palavra tem uma sílaba mais forte. Se ela é a última, a palavra é oxítona: ca-FÉ. Se é a penúltima, é paroxítona: ME-sa. Se é a antepenúltima, é proparoxítona: LÂM-pa-da.");
+xpl(KLP4N,"l8",0,"O texto instrucional ensina a fazer algo, com passos em ordem e verbos que dão ordens: separe, misture, coloque, leve.");
+xpl(KLP4N,"l8",1,"A terminação do verbo mostra o tempo. -RAM indica o passado: eles falaram ontem. -RÃO indica o futuro: eles falarão amanhã.");
+xpl(KMAT4N,"m9",0,"Sólidos com alguma parte arredondada rolam, como a esfera, o cilindro e o cone. Sólidos só com faces planas não rolam, como o cubo e a pirâmide.");
+xpl(KCIE4N,"c5",0,"Algumas transformações podem voltar atrás: o gelo derrete e congela de novo, e a cera da vela derrete e endurece. Outras não voltam: o ovo frito não fica cru de novo, e o pão assado não vira massa.");
+xpl(KCIE4N,"c5",1,"O açúcar vem da cana. Colhe-se a cana, ela é moída para tirar o caldo, o caldo é fervido e depois seco até virar açúcar ou rapadura.");
+xpl(KHIS4N,"i3",0,"Os europeus queriam especiarias, como pimenta e canela, que vinham do Oriente. Portugal construiu caravelas e fez longas viagens pelo oceano. Numa delas, em 1500, chegou ao atual Brasil.");
+xpl(KHIS4N,"g3",0,"As invenções foram surgindo ao longo do tempo. A roda é muito antiga. Muito depois veio o livro impresso, depois a lâmpada elétrica e, bem recentemente, o celular.");
+xpl(KHIS4N,"g3",1,"Cada invenção resolveu um problema. A roda ajudou a carregar peso, e a lâmpada permitiu iluminar a casa à noite.");
+xpl(KHIS4N,"i6",0,"A comunicação foi mudando: primeiro a carta, depois o telefone, depois a televisão e, por último, o celular.");
+xpl(KHIS4N,"i6",1,"Usar as telas com equilíbrio é fazer pausas para brincar, conversar com a família sem celular e não responder estranhos. Celular na hora de dormir atrapalha o sono.");
+xpl(KGEO4N,"j5",0,"O Brasil tem cinco regiões, cada uma com paisagens marcantes. No Norte fica a Floresta Amazônica. No Nordeste, a Caatinga. No Centro-Oeste, o Pantanal. No Sul, as araucárias. E o Sudeste tem as maiores cidades.");
+xpl(KGEO4N,"j5",1,"Cada região tem suas festas e costumes. No Norte tem o Boi-Bumbá de Parintins. No Nordeste, o cordel e o frevo. No Sul, o chimarrão. No Centro-Oeste, a catira e o cururu.");
+xpl(KGEO4N,"h4",0,"Desmatar é derrubar a floresta. Uma floresta em pé protege a água, o solo e os animais. Para recuperar uma área desmatada, é preciso plantar árvores.");
+xpl(KEDM5,"w1",0,"Dados pessoais são informações que identificam você, como nome completo, endereço e senha. Gostar de uma cor ou de um filme não identifica ninguém.");
+xpl(KEDM5,"w1",1,"Sites seguros mostram um cadeado e começam com https. Desconfie de promessas de prêmio e de quem pede sua senha por mensagem.");
+xpl(KEDM5,"w4",0,"O cidadão digital trata as pessoas com respeito também na internet: defende quem sofre cyberbullying, comenta com educação e pede ajuda a um adulto quando algo dá errado. Ele não repassa piadas que humilham.");
+xpl(KEDM5,"w4",1,"Um dia equilibrado tem tempo para tudo: acordar sem celular, ir à escola, brincar ao ar livre, usar um pouco de tela e dormir cedo, sem tela.");
+xpl(KING5,"i1",0,"Para falar da rotina em inglês: [[I wake up]] é eu acordo, [[I brush my teeth]] é eu escovo os dentes, [[I take a shower]] é eu tomo banho e [[I go to school]] é eu vou para a escola.");
+xpl(KING5,"i1",1,"A rotina tem uma ordem: [[I wake up]], eu acordo; [[I brush my teeth]], escovo os dentes; [[I go to school]], vou à escola; e [[I go to bed]], vou dormir.");
+xpl(KING5,"i2",0,"[[Can]] quer dizer saber ou conseguir fazer algo. [[It can fly]] é ele sabe voar. [[It can swim]] é ele sabe nadar. [[It can jump]] é ele sabe pular.");
+xpl(KING5,"i2",1,"[[I can]] é eu sei. [[I can’t]] é eu não sei. Para perguntar, o [[can]] vai para o começo: [[can you run?]] é você sabe correr?");
+xpl(KING5,"i3",0,"Para perguntar como está o tempo em inglês: [[what’s the weather like?]]. Respostas: [[it’s sunny]], está ensolarado; [[it’s rainy]], está chuvoso; [[it’s cloudy]], está nublado; [[it’s cold]], está frio.");
+xpl(KING5,"i4",0,"Palavras de lugar em inglês: [[in]] é dentro, [[on]] é em cima e [[near]] é perto.");
+xpl(KING5,"i5",0,"Para conhecer alguém em inglês: [[what’s your name?]] pergunta o nome, [[how old are you?]] pergunta a idade, [[where are you from?]] pergunta de onde você é e [[how are you?]] pergunta como você está.");
+xpl(KING5,"i5",1,"Quando conhecemos alguém, dizemos [[nice to meet you]], que quer dizer prazer em conhecer você. Muitas vezes, junto com um aperto de mão.");
+xpl(KLP5N,"n2",0,"O conto de suspense cria medo e curiosidade. Para isso usa lugares escuros, barulhos estranhos e reticências que deixam a frase no ar.");
+xpl(KLP5N,"n5",0,"A letra X tem vários sons. Em xícara soa como CH. Em exame soa como Z. Em táxi soa como CS. E em próximo soa como SS.");
+xpl(KLP5N,"n5",1,"Toda palavra proparoxítona, com a sílaba forte na antepenúltima, leva acento: lâmpada, xícara, música, pássaro.");
+xpl(KMAT5N,"p5",0,"Poliedros têm só faces planas, como o cubo e a pirâmide. Corpos redondos têm alguma parte curva, como a esfera, o cilindro e o cone.");
+xpl(KMAT5N,"p6",0,"A área mede o espaço que uma figura ocupa. No retângulo, multiplique o comprimento pela largura: um retângulo de 6 por 4 tem área 24.");
+xpl(KMAT5N,"b4",0,"Frações diferentes podem valer o mesmo. Metade de uma pizza é igual a dois pedaços de quatro, porque 1/2 = 2/4. Do mesmo jeito, um terço é igual a dois sextos.");
+xpl(KCIE5N,"k3",0,"A água está sempre circulando. O Sol aquece e a água evapora. No alto, o vapor esfria e forma nuvens: é a condensação. Depois cai como chuva, a precipitação, e volta aos rios e mares.");
+xpl(KCIE5N,"k4",0,"Antes de chegar à torneira, a água é tratada. Ela é captada na represa, filtrada, recebe cloro e flúor, fica guardada no reservatório e só então segue pelos canos até as casas.");
+xpl(KCIE5N,"k4",1,"A água limpa é preciosa. Banho curto e reaproveitar a água da máquina economizam. Lavar a calçada com mangueira e deixar a torneira pingando desperdiçam.");
+xpl(KCIE5N,"k5",0,"O ímã atrai objetos de ferro e aço, como pregos e clipes de metal. Borracha, madeira e plástico não são atraídos.");
+xpl(KCIE5N,"k7",0,"Os 5 Rs ajudam a diminuir o lixo. Recusar é não aceitar o que não precisa, como o canudinho. Reduzir é comprar menos. Reutilizar é dar outro uso, como transformar um pote em porta-lápis. Reciclar é separar para virar coisa nova.");
+xpl(KCIE5N,"k7",1,"Na coleta seletiva, cada cor recebe um material: azul para papel, vermelho para plástico, verde para vidro e amarelo para metal.");
+xpl(KCIE5N,"k9",0,"O corpo tem sistemas que trabalham juntos. O digestório quebra os alimentos. O respiratório pega o oxigênio. O circulatório leva o sangue para o corpo todo. E o urinário filtra o sangue.");
+xpl(KCIE5N,"k9",1,"O nutriente faz um caminho: comemos, o estômago e o intestino digerem, o sangue absorve e leva para o corpo todo, e os rins filtram o que sobra.");
+xpl(KHIS5N,"q1",0,"Cada cultura criou o seu calendário. O nosso, o gregoriano, segue o Sol. O islâmico segue a Lua. O judaico usa o Sol e a Lua. E muitos povos indígenas contam o tempo pelas chuvas e colheitas.");
+xpl(KHIS5N,"q3",0,"Os povos registraram suas histórias de formas diferentes. Os mesopotâmios escreviam no barro, a escrita cuneiforme. Os egípcios usavam hieróglifos. Os griôs africanos contavam as histórias de memória. E povos antigos pintavam nas rochas.");
+xpl(KHIS5N,"q4",0,"Povos antigos viveram em vários lugares do mundo: os astecas no México, os vikings no norte da Europa, a civilização de Caral no Peru, os iorubás na África Ocidental e, na China, foi construída a Grande Muralha.");
+xpl(KHIS5N,"q7",0,"Patrimônio material é o que se pode tocar, como prédios e objetos: o centro histórico de São Luís, os bronzes do Benin. Patrimônio imaterial são saberes e costumes, como o reggae e a arte Kusiwa.");
+xpl(KHIS5N,"q9",0,"No Brasil, algumas leis protegem grupos específicos. O ECA protege crianças e adolescentes. Há também estatutos para pessoas idosas, para pessoas com deficiência e para a igualdade racial.");
+xpl(KGEO5N,"r4",0,"O IDH, Índice de Desenvolvimento Humano, mede três coisas: saúde, educação e renda das pessoas de um lugar.");
+xpl(KGEO5N,"r6",0,"Os transportes são de quatro tipos: rodoviário, por estradas, como o carro; ferroviário, por trilhos, como o trem; hidroviário, pela água, como o barco; e aéreo, pelo ar, como o avião.");
+xpl(KGEO5N,"r6",1,"Os transportes mudaram com o tempo: primeiro canoas e carros de boi, depois o trem a vapor, depois carros e ônibus e, por fim, o avião.");
+xpl(KGEO5N,"r7",0,"Na internet, algumas atitudes protegem você: usar senha forte e contar aos pais se algo assustar. Conversar com estranhos e postar o endereço são arriscados.");
+xpl(KEDM6,"x2",0,"O computador guarda dados de tipos diferentes. Inteiro é número sem vírgula, como 12. Real é número com vírgula, como 4,50. Texto vem entre aspas, como \"ANA\". E lógico só pode ser verdadeiro ou falso.");
+xpl(KEDM6,"x4",0,"O pensamento computacional tem quatro pilares. Decompor é dividir um problema grande em partes. Achar padrões é ver o que se repete. Abstrair é focar só no que importa. E o algoritmo é a sequência de passos para resolver.");
+xpl(KEDM6,"x4",1,"Organizar uma festa é um bom exemplo de decomposição: um problema grande vira tarefas menores, feitas numa ordem que faz sentido. Primeiro se divide o trabalho; o convite só vai depois da lista de convidados.");
+xpl(KEDM6,"x5",0,"Senha forte é difícil de adivinhar: mistura letras maiúsculas e minúsculas, números e símbolos, e não usa nome nem data de aniversário. 123456 é das primeiras que um invasor testa.");
+xpl(KEDM6,"x5",1,"Pegada digital é o rastro que deixamos na internet, e ele fica por muito tempo. Postar um projeto da escola e comentar com respeito deixam uma boa pegada. Postar o endereço ou repassar foto que humilha é risco.");
+xpl(KLP6N,"g2",0,"O verbo muda conforme o tempo. Presente é agora: eu estudo. Pretérito é o passado: eu estudei, eu estudava. Futuro é o que ainda vai acontecer: eu estudarei.");
+xpl(KLP6N,"g4",0,"Toda narrativa segue uma estrutura. Começa na situação inicial, quando tudo está calmo. Aparece um conflito, um problema. A tensão sobe até o clímax. E o desfecho resolve a história.");
+xpl(KLP6N,"g6",0,"Parônimos são palavras de escrita parecida e sentido diferente. Comprimento é medida; cumprimento é saudação. Sessão é exibição ou reunião; seção é uma parte, um setor.");
+xpl(KLP6N,"g10",0,"A carta de reclamação tem partes em ordem: local e data, saudação, o problema que aconteceu, o direito que foi desrespeitado, o pedido de solução e, no fim, despedida e assinatura.");
+xpl(KMAT6N,"m5",0,"Fração, número decimal e porcentagem são três jeitos de escrever a mesma parte. Porcentagem é uma fração de 100: 1/2 é 50 em 100, ou 50%. 1/4 é 25%. 0,3 é 30%.");
+xpl(KCIE6N,"s1",0,"Os seres vivos são organizados em níveis. Células formam tecidos. Tecidos formam órgãos, como o coração. Órgãos formam sistemas, como o circulatório. E os sistemas juntos formam o organismo.");
+xpl(KCIE6N,"s1",1,"Alguns seres vivos têm uma célula só: são unicelulares, como as bactérias e a ameba. Outros têm muitas células: são pluricelulares, como as árvores e os cachorros.");
+xpl(KCIE6N,"s2",0,"O sistema nervoso tem duas partes. O central, formado pelo encéfalo e pela medula espinal, recebe as informações e decide. O periférico, formado pelos nervos, leva as mensagens entre o central e o corpo.");
+xpl(KCIE6N,"s3",0,"O cérebro precisa de cuidados. Dormir bem e praticar atividade física fazem bem. Álcool, cigarro e remédio sem receita fazem mal ao sistema nervoso.");
+xpl(KCIE6N,"c3",0,"Cada mistura pede um método de separação. Filtração separa um sólido que não dissolve, como areia na água. Evaporação tira a água e deixa o sal. Decantação espera o mais pesado assentar. E o ímã puxa o ferro.");
+xpl(KCIE6N,"s5",0,"Materiais naturais vêm direto da natureza, como o algodão e a madeira. Materiais sintéticos são produzidos pela indústria, muitas vezes a partir do petróleo, como o plástico e o náilon.");
+xpl(KHIS6N,"t2",0,"O Brasil guarda pistas dos primeiros povos da América. Em Lagoa Santa, Minas Gerais, foi achada Luzia, um dos fósseis humanos mais antigos do continente. Na Serra da Capivara, no Piauí, há pinturas nas rochas. E no litoral ficam os sambaquis, montes de conchas.");
+xpl(KHIS6N,"t4",0,"A África teve grandes reinos na Antiguidade. Cuxe, ao sul do Egito, construiu as pirâmides de Méroe. Axum, na atual Etiópia, era rico pelo comércio e tinha moedas próprias.");
+xpl(KHIS6N,"t6",0,"A sociedade feudal era dividida em três grupos. O clero, os religiosos, rezava. A nobreza guerreava e mandava nas terras. E os servos trabalhavam a terra e pagavam obrigações ao senhor.");
+xpl(KGEO6N,"v1",0,"Paisagem natural é a que ainda não foi modificada pelas pessoas, como uma floresta ou uma ilha deserta. Paisagem humanizada foi transformada pelo trabalho humano, como uma cidade ou uma plantação.");
+xpl(KGEO6N,"v4",0,"A Terra tem camadas, como uma fruta. Por fora fica a crosta, onde vivemos. Embaixo, o manto, de rocha quente. No centro, o núcleo externo, líquido, e o núcleo interno, sólido.");
+xpl(KGEO6N,"e2",0,"O relevo tem formas mais altas e mais baixas. Montanhas e planaltos são altos. Planícies são baixas e planas, e depressões ficam mais baixas que o terreno em volta.");
+xpl(KGEO6N,"v5",0,"O solo pode ser protegido ou estragado. Árvores seguram a terra com as raízes, e curvas de nível evitam que a chuva leve o solo. Desmatar e fazer queimadas deixam o solo exposto à erosão.");
+xpl(KGEO6N,"v6",0,"Quase toda a água da Terra está nos oceanos, e é salgada. A maior parte da água doce está congelada nas geleiras. Depois vem a água subterrânea. Rios e lagos guardam a menor parte.");
+xpl(KGEO6N,"v7",0,"A atmosfera é a camada de ar em volta da Terra, formada principalmente por nitrogênio e oxigênio. Na troposfera, a camada mais baixa, acontecem a chuva e o vento. A camada de ozônio filtra os raios ultravioleta. E os gases do efeito estufa seguram o calor.");
+xpl(KGEO6N,"v8",0,"Cada problema ambiental tem uma solução possível. Áreas verdes absorvem a chuva e diminuem as enchentes. Curvas de nível seguram o solo no campo. E o transporte público diminui a poluição do ar.");
+xpl(KING6N,"f2",0,"As cores em inglês: [[red]] é vermelho, [[blue]] é azul, [[green]] é verde, [[yellow]] é amarelo, [[black]] é preto e [[white]] é branco. A pergunta [[what color is it?]] quer dizer: que cor é?");
+xpl(KING6N,"j1",0,"Objetos da escola em inglês: [[pencil]] é lápis, [[book]] é livro, [[ruler]] é régua e [[backpack]] é mochila.");
+xpl(KING6N,"j1",1,"Frases úteis na aula: [[open your books]] é abram os livros, [[can I go out?]] é posso sair?, [[repeat, please]] é repita, por favor, e [[I don’t understand]] é eu não entendi.");
+xpl(KING6N,"f3",0,"A família em inglês: [[mother]] é mãe, [[father]] é pai, [[brother]] é irmão, [[sister]] é irmã, [[grandmother]] é avó e [[grandfather]] é avô.");
+xpl(KING6N,"j2",0,"Para dizer de quem é algo em inglês: [[my]] é meu ou minha, [[your]] é seu ou sua, [[his]] é dele e [[her]] é dela.");
+xpl(KING6N,"j3",0,"Os cômodos em inglês: [[kitchen]] é cozinha, [[bedroom]] é quarto, [[bathroom]] é banheiro e [[living room]] é sala.");
+xpl(KING6N,"j3",1,"Para dizer que existe algo, use [[there is]] para uma coisa só: [[there is a sofa]]. Para várias coisas, use [[there are]]: [[there are two bedrooms]].");
+xpl(KEDM7,"y1",0,"Numa lista, cada item ocupa uma posição: o primeiro, o segundo, o terceiro… Para achar um item, conte as posições a partir do começo.");
+xpl(KEDM7,"y1",1,"Para achar o maior número de uma lista, o computador guarda o primeiro como o maior até agora. Depois olha cada próximo item: se for maior, ele passa a ser o guardado. No fim da lista, mostra o maior.");
+xpl(KEDM7,"y2",0,"Na programação em blocos, cada bloco tem um papel. Evento é o que dá a partida, como clicar na bandeira. Repetição faz algo várias vezes, como o \"sempre\". Condição testa algo com \"se\". E variável guarda um valor, como os pontos.");
+xpl(KEDM7,"y2",1,"Programar é planejar o caminho antes de executar. Pense em cada passo do robô, desvie dos obstáculos e confira se a sequência leva até a estrela.");
+xpl(KEDM7,"y3",0,"Quando você manda uma mensagem, ela é dividida em pedacinhos chamados pacotes. O roteador envia os pacotes pela rede até o servidor, que os entrega ao seu amigo, onde eles são montados de novo.");
+xpl(KEDM7,"y4",0,"Golpes digitais costumam prometer prêmios ou pedir sua senha. Nenhuma empresa séria pede senha por mensagem. A verificação em duas etapas e as atualizações dos aplicativos deixam você mais seguro.");
+xpl(KLP7N,"l1",0,"A reportagem tem partes com funções diferentes. O título chama a atenção. O olho destaca um trecho importante. As entrevistas dão voz às fontes. E o infográfico mostra os dados em imagem.");
+xpl(KLP7N,"l3",0,"O advérbio dá uma circunstância ao verbo. Pode indicar tempo, como ontem; lugar, como aqui; modo, como rapidamente; intensidade, como muito; ou negação, como não.");
+xpl(KLP7N,"l6",0,"Figuras de linguagem dão força ao texto. Personificação dá ações humanas a coisas: o vento cantava. Hipérbole é exagero: já te disse mil vezes. Comparação usa \"como\": forte como um touro. Ironia diz o contrário do que se pensa.");
+xpl(KLP7N,"l7",0,"Palavras novas nascem de outras. Com prefixo, algo entra no começo: in + feliz, des + fazer. Com sufixo, algo entra no fim: feliz + mente, pedra + eiro. Na composição, duas palavras se juntam: gira + sol.");
+xpl(KLP7N,"l8",0,"Publicidade quer vender um produto ou serviço, como um tênis ou um celular. Propaganda quer divulgar uma ideia ou mudar um comportamento, como uma campanha de vacinação.");
+xpl(KLP7N,"l9",0,"Uma lei é organizada em partes, da maior para a menor. Ela se divide em artigos. O artigo pode ter parágrafos. O parágrafo, incisos, numerados com I, II, III. E o inciso, alíneas, com a, b, c.");
+xpl(KMAT7N,"n1",0,"Na multiplicação e na divisão de números inteiros, olhe os sinais. Sinais iguais dão resultado positivo: menos vezes menos dá mais. Sinais diferentes dão resultado negativo: mais vezes menos dá menos.");
+xpl(KMAT7N,"n6",0,"Na álgebra, uma letra representa um número desconhecido, normalmente o x. O dobro de um número é 2x. A metade é x sobre 2. Um número mais cinco é x + 5.");
+xpl(KMAT7N,"n6",1,"Numa sequência, existe uma regra que se repete. Veja quanto muda de um número para o seguinte: se sempre soma o mesmo valor, é só somar de novo para achar o próximo.");
+xpl(KMAT7N,"n10",0,"Uma figura pode se mover sem mudar de forma ou de tamanho. Na translação, ela desliza. Na rotação, ela gira em torno de um ponto. Na reflexão, ela aparece espelhada.");
+xpl(KCIE7N,"o1",0,"O calor viaja de três jeitos. Na condução, passa de partícula em partícula, como no cabo da panela. Na convecção, o líquido ou o ar quente sobe e o frio desce, circulando. Na irradiação, viaja em ondas, como o calor do Sol e da fogueira.");
+xpl(KCIE7N,"o2",0,"Combustíveis renováveis vêm de plantas que podem ser cultivadas de novo, como o etanol da cana e o biodiesel. Combustíveis fósseis vêm de restos de seres vivos de milhões de anos atrás e um dia acabam, como a gasolina e o carvão mineral.");
+xpl(KCIE7N,"o2",1,"As máquinas foram mudando o trabalho ao longo do tempo: primeiro a máquina a vapor, depois o motor a combustão, depois as linhas de montagem elétricas e, hoje, os robôs e a automação.");
+xpl(KCIE7N,"o3",0,"Cada bioma brasileiro tem uma marca. A Amazônia é a maior floresta tropical do mundo. A Caatinga só existe no Brasil. A Mata Atlântica é a mais devastada. E o Pantanal alaga na época das chuvas.");
+xpl(KCIE7N,"o4",0,"Mexer no ambiente traz consequências. O desmatamento acaba com o lar de muitas espécies. Uma espécie invasora compete com as nativas. O esgoto no rio tira o oxigênio e mata os peixes. E a queimada empobrece o solo.");
+xpl(KCIE7N,"o5",0,"Saneamento básico é o conjunto de serviços que protegem a saúde: água tratada na torneira, coleta e tratamento do esgoto e coleta do lixo.");
+xpl(KCIE7N,"o6",0,"Camada de ozônio e efeito estufa são problemas diferentes. O buraco no ozônio foi causado por gases como o CFC, de sprays antigos, e deixa passar mais raios ultravioleta. O efeito estufa aumenta com o gás carbônico, e causa o aquecimento global.");
+xpl(KCIE7N,"o7",0,"Há milhões de anos, os continentes formavam um só, chamado Pangeia. As placas tectônicas se moveram, os continentes se separaram, surgiu o Oceano Atlântico e, aos poucos, eles chegaram às posições de hoje.");
+xpl(KHIS7N,"r1",0,"No século XVI, a Igreja Católica foi questionada. Lutero publicou as 95 teses em 1517, e Calvino levou a Reforma a Genebra. A imprensa de Gutenberg espalhou essas ideias. A Igreja respondeu com a Contrarreforma, no Concílio de Trento.");
+xpl(KHIS7N,"r3",0,"Antes dos europeus, a América tinha grandes civilizações. Os maias viviam na península de Iucatã e criaram um calendário preciso. Os astecas tinham a capital Tenochtitlán. Os incas viviam nos Andes e registravam números com cordões de nós, os quipos.");
+xpl(KHIS7N,"r4",0,"Poucos espanhóis derrotaram grandes impérios por vários motivos: doenças como a varíola mataram muitos indígenas, povos inimigos dos astecas se aliaram aos espanhóis, e eles tinham armas de ferro e cavalos.");
+xpl(KHIS7N,"r5",0,"Depois da chegada de Cabral, em 1500, Portugal precisou organizar a colônia. Em 1534 criou as capitanias hereditárias. Em 1549 veio o governo-geral, com sede em Salvador. Em 1630, os holandeses ocuparam Pernambuco.");
+xpl(KGEO7N,"s1",0,"O território brasileiro foi crescendo. Em 1494, o Tratado de Tordesilhas dividiu as terras entre Portugal e Espanha. Os bandeirantes avançaram pelo interior. O Tratado de Madri, de 1750, ampliou as fronteiras. E o Acre entrou em 1903, pelo Tratado de Petrópolis.");
+xpl(KGEO7N,"s2",0,"Uma forma de dividir o Brasil é em três complexos geoeconômicos. A Amazônia, de floresta e rios. O Nordeste, com o sertão e o litoral da antiga produção de açúcar. E o Centro-Sul, com a maior parte das indústrias e das grandes cidades.");
+xpl(KGEO7N,"s4",0,"No campo brasileiro há dois modelos. O agronegócio usa grandes áreas e máquinas e produz soja e outros produtos para exportar. A agricultura familiar trabalha em pequenas propriedades e produz boa parte do que vai à mesa, como feijão e mandioca.");
+xpl(KGEO7N,"s5",0,"Cada transporte tem vantagens. O rodoviário é o mais usado no Brasil. O ferroviário leva muita carga e polui menos. O hidroviário usa os rios, muito na Amazônia. E o aéreo é rápido, mas caro.");
+xpl(KGEO7N,"s6",0,"As unidades de conservação protegem a natureza de dois jeitos. As de proteção integral, como parques nacionais e estações ecológicas, só permitem visitas e pesquisa. As de uso sustentável, como reservas extrativistas e florestas nacionais, permitem usar os recursos com cuidado.");
+xpl(KING7N,"k1",0,"Comidas em inglês: [[bread]] é pão, [[milk]] é leite, [[apple]] é maçã e [[cheese]] é queijo.");
+xpl(KING7N,"k2",0,"Para dar direções em inglês: [[turn left]] é vire à esquerda, [[turn right]] é vire à direita, [[go straight]] é siga em frente, [[next to]] é ao lado de e [[between]] é entre.");
+xpl(KING7N,"f4",0,"[[Can]] indica que alguém consegue fazer algo, e [[can’t]] indica que não consegue. [[Birds can fly]]: pássaros conseguem voar.");
+xpl(KING7N,"k4",0,"No passado simples, muitos verbos ganham -ed: [[play]] vira [[played]] e [[watch]] vira [[watched]]. Esses são os regulares. Os irregulares mudam de forma: [[go]] vira [[went]], [[eat]] vira [[ate]] e [[see]] vira [[saw]].");
+xpl(KEDM8,"v1",0,"Um mapa pode virar um grafo: as esquinas são vértices, e as ruas são arestas. Quando cada rua tem um tempo, achar o caminho mais rápido é somar os tempos de cada caminho possível e escolher a menor soma. É o que o GPS faz.");
+xpl(KEDM8,"v2",0,"A busca binária acha um item muito rápido, mas só funciona numa lista em ordem. Ela olha o item do meio. Se o que você procura for menor, descarta a metade da direita; se for maior, descarta a da esquerda. E repete até achar.");
+xpl(KEDM8,"v4",0,"Uma inteligência artificial aprende com exemplos. Primeiro se juntam muitos dados, depois o modelo é treinado, testado com exemplos novos e corrigido quando erra ou mostra preconceito. Só então é usado, e com cuidado.");
+xpl(KEDM8,"v4",1,"A IA pode ajudar a estudar, explicando uma matéria. Mas ela erra, então as informações precisam ser conferidas. Entregar um texto da IA como se fosse seu é desonesto, e criar foto falsa de alguém pode humilhar e até ser crime.");
+xpl(KEDM8,"v5",0,"Algumas regras organizam a internet no Brasil. O Marco Civil da Internet define direitos e deveres de quem usa. A LGPD protege os dados pessoais. E os termos de uso são as regras de cada aplicativo, que aceitamos ao instalar.");
+xpl(KCIE8M,"z1",0,"Cada usina tira energia de uma fonte. A hidrelétrica usa a força da água. A eólica usa o vento. A solar usa a luz do Sol. E a termelétrica queima combustível, como gás ou carvão, para gerar calor.");
+xpl(KCIE8M,"z4",0,"Nas plantas com flor, a reprodução segue etapas. A flor se abre e o pólen é levado de uma flor a outra: é a polinização. Depois acontece a fecundação, forma-se o fruto com a semente, e a semente germina numa nova planta.");
+xpl(KCIE8M,"z4",1,"Na reprodução sexuada, a nova planta vem de uma semente, formada pela flor. Na assexuada, um pedaço da planta já vira outra planta igual, como a estaca de mandioca ou a muda de cana.");
+xpl(KCIE8M,"z5",0,"Na fecundação interna, o encontro das células reprodutivas acontece dentro do corpo da fêmea, como nos mamíferos e nas aves. Na externa, acontece fora do corpo, na água, como na maioria dos peixes e nos sapos.");
+xpl(KCIE8M,"z7",0,"Um eclipse acontece quando um astro fica entre os outros dois e faz sombra. No eclipse solar, a Lua fica entre o Sol e a Terra e esconde o Sol. No eclipse lunar, a Terra fica no meio e sua sombra cobre a Lua.");
+xpl(KCIE8M,"z7",1,"A Lua não tem luz própria: vemos a parte iluminada pelo Sol. Conforme ela gira em volta da Terra, essa parte muda. A sequência é nova, crescente, cheia e minguante, e recomeça em cerca de 29 dias e meio.");
+xpl(KCIE8M,"z9",0,"A previsão do tempo usa instrumentos. O termômetro mede a temperatura. O pluviômetro mede a chuva. O anemômetro mede o vento. E o barômetro mede a pressão do ar.");
+xpl(KCIE8M,"z9",1,"As mudanças climáticas pioram com o gás carbônico liberado por desmatamento e pela fumaça de carros e fábricas. Energia limpa, como a solar, e o transporte coletivo ajudam a diminuir essas emissões.");
+xpl(KEDM9,"m1",0,"Um banco de dados guarda informações em tabelas. Cada linha é um registro, como um aluno. Uma consulta filtra os registros por uma regra. Atenção: maior que 7 não inclui o próprio 7.");
+xpl(KEDM9,"m4",0,"Algumas atitudes protegem a sua vida digital: a verificação em duas etapas e o perfil privado. Postar onde você mora e usar a mesma senha em tudo deixam você exposto.");
+xpl(KEDM9,"m5",0,"A tecnologia criou novas profissões. O desenvolvedor cria programas e aplicativos. O cientista de dados analisa grandes quantidades de dados. O especialista em segurança protege sistemas. E o designer de interface desenha as telas.");
+xpl(KLP8N,"p2",0,"Orações coordenadas são ligadas por conjunções que mostram a ideia entre elas. E soma: aditiva. Mas opõe: adversativa. Ou… ou alterna: alternativa. Logo conclui: conclusiva. Pois explica: explicativa.");
+xpl(KLP8N,"p5",0,"O infográfico junta texto e imagem para explicar algo. O título diz o tema. A ilustração mostra como é. O gráfico apresenta os dados. E a fonte diz de onde vieram as informações.");
+xpl(KLP8N,"p6",0,"O soneto é um poema de forma fixa, com 14 versos. Eles se dividem em quatro estrofes: dois quartetos, de quatro versos, e depois dois tercetos, de três versos.");
+xpl(KLP8N,"p7",0,"Charge e cartum usam humor e desenho. A charge comenta um fato atual, muitas vezes com pessoas reais. O cartum faz uma crítica mais geral, que serve para qualquer época.");
+xpl(KLP8N,"p8",0,"O debate regrado tem uma ordem. O moderador apresenta o tema e controla o tempo. Cada lado expõe sua tese. Depois vêm as réplicas, as respostas aos argumentos. E no fim, as considerações finais.");
+xpl(KMAT8N,"q1",0,"Ao dividir o numerador pelo denominador, algumas frações dão decimais que acabam, como 1/4 = 0,25. Outras dão dízimas periódicas, decimais que repetem para sempre: 1/3 = 0,333… e 2/3 = 0,666….");
+xpl(KMAT8N,"q4",0,"Numa sequência recursiva, cada termo depende do anterior. Descubra a regra olhando de um termo para o seguinte: se cada um é o anterior vezes 3, o próximo também será.");
+xpl(KMAT8N,"b4",0,"Para dar desconto, tire a porcentagem do preço: 20% de 100 é 20, então o tênis fica 80. Para aumento, some a porcentagem: 10% de 50 é 5, então a conta fica 55.");
+xpl(KMAT8N,"q5",0,"Na regra de três direta, as duas grandezas crescem juntas. Ache quanto vale uma unidade e multiplique. Se 4 pessoas usam 300 gramas, cada pessoa usa 75 gramas.");
+xpl(KMAT8N,"q5",1,"Pelo princípio multiplicativo, quando uma escolha tem várias etapas, multiplique as possibilidades de cada etapa. Uma senha de 3 dígitos, cada um de 0 a 9, tem 10 × 10 × 10 possibilidades.");
+xpl(KMAT8N,"q6",0,"Dois triângulos são congruentes quando são iguais em forma e tamanho. Basta conferir um dos casos: LLL, os três lados iguais; LAL, dois lados e o ângulo entre eles; ou ALA, dois ângulos e o lado entre eles.");
+xpl(KMAT8N,"q7",0,"No círculo, o raio é a distância do centro até a borda, e π vale cerca de 3,14. A área do círculo é π × r². O comprimento da borda, a circunferência, é 2 × π × r. E o volume do cilindro é a área da base vezes a altura.");
+xpl(KMAT8N,"q8",0,"Média, moda e amplitude resumem um conjunto de dados. A média soma tudo e divide pela quantidade. A moda é o valor que mais aparece. A amplitude é o maior valor menos o menor.");
+xpl(KHIS8N,"w1",0,"Antes da Revolução Industrial, as coisas eram feitas à mão, em casa, pelo artesão. Depois vieram as manufaturas, com trabalhadores reunidos. A máquina a vapor levou a produção para as fábricas, e os operários se organizaram em sindicatos para defender seus direitos.");
+xpl(KHIS8N,"w2",0,"Entre o fim do século XVIII e o começo do XIX, a América se tornou independente. Os Estados Unidos em 1776. O Haiti em 1804, numa revolta de escravizados. E a América espanhola com líderes como Bolívar e San Martín.");
+xpl(KHIS8N,"w3",0,"No Brasil colônia, a Inconfidência Mineira, de 1789, e a Conjuração Baiana, de 1798, lutaram contra o domínio português. Em 1808, a família real veio para o Brasil, e em 1822 o país se tornou independente.");
+xpl(KHIS8N,"w4",0,"No período regencial, houve revoltas em várias províncias. A Cabanagem no Pará, a Balaiada no Maranhão, a Sabinada na Bahia, a Farroupilha no Rio Grande do Sul e a Revolta dos Malês, de africanos muçulmanos, em Salvador.");
+xpl(KHIS8N,"w5",0,"No Segundo Reinado, o café era plantado no Vale do Paraíba e no oeste paulista. Com o fim do tráfico, imigrantes italianos foram trabalhar nas fazendas. E o Brasil lutou com a Argentina e o Uruguai, a Tríplice Aliança, na Guerra do Paraguai.");
+xpl(KHIS8N,"w6",0,"A abolição da escravidão veio aos poucos, com leis e com a luta dos escravizados. Em 1850 a Lei Eusébio de Queirós proibiu o tráfico. Em 1871 veio a Lei do Ventre Livre. Em 1885, a dos Sexagenários. E em 1888 a Lei Áurea aboliu a escravidão.");
+xpl(KGEO8N,"u3",0,"Cada país da América Latina se destaca por uma riqueza. O Chile é o maior produtor de cobre. A Venezuela tem grandes reservas de petróleo. A Argentina exporta trigo e carne. E o Brasil exporta soja e minério de ferro.");
+xpl(KGEO8N,"u4",0,"A África teve grandes reinos antes da chegada dos europeus. Depois veio o tráfico atlântico de pessoas escravizadas. Em 1885, as potências europeias dividiram o continente. E entre 1950 e 1975 a maioria dos países africanos conquistou a independência.");
+xpl(KGEO8N,"u5",0,"Os países criaram organismos para cooperar. A ONU busca a paz e a cooperação. A OMS cuida da saúde. A OMC regula o comércio. E a UNESCO cuida da educação e da cultura.");
+xpl(KING8N,"g2",0,"O superlativo diz que algo é o mais de todos. Com adjetivos curtos, use [[the]] e acrescente [[-est]]: [[the tallest]], [[the biggest]]. Com adjetivos longos, use [[the most]]: [[the most beautiful]]. E há os irregulares: [[good]] vira [[the best]], e [[bad]] vira [[the worst]].");
+xpl(KING8N,"g3",0,"Em inglês, [[should]] dá um conselho: [[you should drink water]]. [[Must]] indica obrigação: [[you must wear a seatbelt]]. E [[mustn’t]] indica proibição: [[you mustn’t smoke here]].");
+xpl(KING8N,"g4",0,"No present perfect usamos o particípio do verbo. Nos regulares, ele termina em [[-ed]]: [[visit]], [[visited]]. Nos irregulares, muda de forma: [[see]] vira [[seen]], [[eat]] vira [[eaten]] e [[go]] vira [[gone]] ou [[been]].");
+xpl(KING8N,"g5",0,"Os pronomes relativos ligam informações. [[Who]] se refere a pessoas: [[the teacher who helped me]]. [[Which]] se refere a coisas: [[the phone which I bought]]. E [[where]] se refere a lugares: [[the school where I study]].");
+xpl(KLP9N,"q2",0,"As orações adverbiais dão uma circunstância, e a conjunção mostra qual. Porque indica causa. Para que indica finalidade. Se indica condição. Embora indica concessão, uma ideia contrária que não impede. Quando indica tempo.");
+xpl(KLP9N,"q4",0,"As figuras de linguagem mudam o sentido comum das palavras. Metáfora compara sem usar \"como\": ele é um leão. Hipérbole exagera: morri de rir. Prosopopeia dá ações humanas a coisas: o vento cantava. Ironia diz o contrário. Eufemismo suaviza uma ideia dura.");
+xpl(KLP9N,"q5",0,"Os gêneros jornalísticos têm marcas diferentes. O editorial traz a opinião do próprio jornal, sem assinatura. O artigo de opinião é assinado por um autor. A resenha crítica resume e avalia uma obra. E a notícia relata um fato.");
+xpl(KLP9N,"q6",0,"A narrativa tem quatro partes. A apresentação mostra as personagens e o lugar. A complicação traz o problema. O clímax é o momento de maior tensão. E o desfecho resolve a história.");
+xpl(KLP9N,"q7",0,"Antes de 1922, a poesia tradicional seguia regras rígidas, como sonetos com rimas ricas. Os modernistas, depois da Semana de Arte Moderna, defenderam o verso livre, a linguagem do dia a dia e até humor nos poemas.");
+xpl(KLP9N,"q8",0,"A redação dissertativo-argumentativa tem uma estrutura. Na introdução você apresenta o tema e a tese, a sua opinião. No desenvolvimento, dois argumentos que sustentam a tese. E na conclusão, uma proposta de intervenção para o problema.");
+xpl(KMAT9N,"r2",0,"Os produtos notáveis são multiplicações que aparecem muito e têm resultado conhecido. O quadrado da soma: (a + b)² = a² + 2ab + b². O quadrado da diferença: (a − b)² = a² − 2ab + b². E a soma vezes a diferença: (a + b)(a − b) = a² − b².");
+xpl(KMAT9N,"r3",0,"Algumas grandezas são razões entre medidas de tipos diferentes. Velocidade é distância dividida por tempo. Densidade demográfica é habitantes divididos pela área. E velocidade de download é a quantidade de dados dividida pelo tempo.");
+xpl(KMAT9N,"r4",0,"No triângulo retângulo, o lado maior, a hipotenusa, fica oposto ao ângulo reto. Pelo teorema de Pitágoras, o quadrado da hipotenusa é a soma dos quadrados dos outros dois lados: a² = b² + c². Uma escada encostada na parede forma esse triângulo.");
+xpl(KMAT9N,"r9",0,"Um gráfico pode enganar. Se o eixo não começa no zero, pequenas diferenças parecem enormes. E um gráfico sem fonte não dá para conferir. Gráficos confiáveis começam no zero e mostram a fonte e a data.");
+xpl(KMAT9N,"r9",1,"Eventos independentes são aqueles em que um não muda o outro, como duas moedas. Para a chance de os dois acontecerem, multiplique as probabilidades: 1/2 × 1/2 = 1/4.");
+xpl(KCIE9N,"s1",0,"A matéria muda de estado com o calor. Do sólido para o líquido é a fusão, como o gelo derretendo. Do líquido para o gasoso, a vaporização. Do gasoso para o líquido, a condensação. E do líquido para o sólido, a solidificação.");
+xpl(KCIE9N,"s2",0,"A ideia de átomo mudou com novas descobertas. Dalton o imaginava como uma esfera maciça. Thomson descobriu os elétrons, o modelo do pudim de passas. Rutherford mostrou que há um núcleo e muito espaço vazio. E Bohr colocou os elétrons em camadas.");
+xpl(KCIE9N,"s4",0,"O som é uma onda mecânica: precisa de um meio, como o ar, para se propagar, e por isso não existe no espaço. As ondas eletromagnéticas, como a luz e o wi-fi, viajam até no vácuo.");
+xpl(KCIE9N,"s5",0,"As radiações têm muitos usos. O raio X mostra os ossos por dentro. O ultravioleta esteriliza materiais. As micro-ondas aquecem alimentos. E o infravermelho é usado no controle remoto.");
+xpl(KCIE9N,"s7",0,"Na seleção natural, de Darwin, os indivíduos de uma espécie são diferentes entre si. O ambiente favorece algumas diferenças. Quem é mais adaptado sobrevive e deixa mais filhos. Assim, ao longo das gerações, a população muda.");
+xpl(KCIE9N,"s8",0,"A biodiversidade é a variedade de seres vivos. Florestas preservadas e o reflorestamento com árvores nativas ajudam a protegê-la. Desmatamento e queimadas destroem o lar de muitas espécies.");
+xpl(KCIE9N,"s9",0,"Uma estrela como o Sol nasce numa nebulosa, uma nuvem de gás e poeira. Ela brilha por bilhões de anos, depois incha e vira uma gigante vermelha e, no fim, encolhe e vira uma anã branca.");
+xpl(KCIE9N,"s9",1,"O Sistema Solar tem oito planetas. Os quatro mais perto do Sol são rochosos: Mercúrio, Vênus, Terra e Marte. Depois vêm os gigantes gasosos: Júpiter, Saturno, Urano e Netuno.");
+xpl(KHIS9N,"t1",0,"A Primeira República teve muitas revoltas. Canudos foi uma comunidade no sertão da Bahia. A Revolta da Vacina, no Rio, foi contra a vacinação obrigatória. A Revolta da Chibata foi de marinheiros contra castigos físicos. E o Contestado foi uma disputa de terras no Sul.");
+xpl(KHIS9N,"t2",0,"A Rússia era governada por um czar. Com a crise e o sofrimento na Primeira Guerra, os bolcheviques, liderados por Lênin, tomaram o poder em 1917. Em 1922 nasceu a União Soviética.");
+xpl(KHIS9N,"t3",0,"Depois da crise de 1929, surgiram regimes totalitários na Europa. O nazismo, de Hitler, na Alemanha. O fascismo, de Mussolini, na Itália. E o stalinismo, de Stalin, na União Soviética.");
+xpl(KHIS9N,"t3",1,"Nos regimes totalitários, o Estado controla a vida das pessoas: há um partido único, censura e propaganda. Na democracia, há eleições livres, imprensa livre e oposição.");
+xpl(KHIS9N,"t4",0,"Depois do Estado Novo, que terminou em 1945, o Brasil teve eleições. Vargas voltou eleito em 1951. JK lançou o Plano de Metas em 1956 e inaugurou Brasília em 1960. Em 1964, um golpe militar encerrou esse período.");
+xpl(KHIS9N,"t5",0,"Depois da Segunda Guerra, países da África e da Ásia conquistaram a independência. Gandhi liderou a Índia com a resistência sem violência. Kwame Nkrumah liderou Gana. Agostinho Neto, Angola. E Nelson Mandela lutou contra o apartheid na África do Sul.");
+xpl(KHIS9N,"t6",0,"O fim da ditadura foi um processo. A Lei da Anistia, de 1979, trouxe exilados de volta. As Diretas Já, em 1984, pediram eleição para presidente. Em 1988 veio a Constituição Cidadã, e em 1989 aconteceu a primeira eleição direta para presidente depois da ditadura.");
+xpl(KHIS9N,"t7",0,"A Guerra Fria terminou com a queda do Muro de Berlim, em 1989, e o fim da União Soviética, em 1991. Nos anos 90, a internet se espalhou pelo mundo. E em 2001 os atentados de 11 de setembro mudaram a política internacional.");
+xpl(KGEO9N,"x1",0,"A União Europeia é um bloco de países. Muitos deles usam uma moeda comum, o euro. No espaço Schengen, as fronteiras são abertas. A sede fica em Bruxelas. E o Brexit foi a saída do Reino Unido.");
+xpl(KGEO9N,"x3",0,"China e Japão são grandes economias da Ásia. A China é o maior exportador do mundo e o maior parceiro comercial do Brasil. O Japão é um arquipélago com muitos terremotos e uma população muito idosa.");
+xpl(KGEO9N,"x4",0,"Cada lugar da Ásia tem seu destaque. A Índia é o país mais populoso do mundo. A Arábia Saudita é grande produtora de petróleo. Israel e Palestina disputam território. E a Coreia do Sul é um dos Tigres Asiáticos, que cresceram com indústria e educação.");
+xpl(KGEO9N,"x5",0,"Na globalização, um produto passa por vários países. Um celular usa minérios extraídos na África e na América, chips fabricados na Ásia, é montado na China e vendido no Brasil.");
+xpl(KGEO9N,"x6",0,"Refugiado é quem foge do seu país por guerra ou perseguição e tem direito a proteção internacional. Migrante econômico é quem muda de país em busca de trabalho e salário melhores.");
+xpl(KING9N,"h1",0,"Na voz ativa, quem faz a ação vem primeiro: [[Ana made the cake]]. Na voz passiva, o foco é em quem sofre a ação, e usamos o verbo [[to be]] com o particípio: [[the cake was made by Ana]].");
+xpl(KING9N,"f2",0,"Os verbos modais mudam o sentido da frase. [[Can]] indica habilidade: saber fazer. [[Should]] indica conselho: é uma boa ideia. E [[must]] indica obrigação: é a regra.");
+xpl(KING9N,"h3",0,"Phrasal verbs são verbos com uma partícula que muda o sentido. [[Turn on]] é ligar, [[turn off]] é desligar, [[give up]] é desistir, [[look for]] é procurar e [[wake up]] é acordar.");
+xpl(KING9N,"h4",0,"Linking words ligam as ideias de um texto. [[However]] e [[but]] indicam oposição. [[Because]] indica causa. [[Moreover]] e [[also]] acrescentam uma ideia.");
+xpl(KING9N,"h5",0,"Para ler notícias em inglês, conheça estas palavras: [[headline]] é a manchete, [[source]] é a fonte, [[reporter]] é o repórter e [[fake news]] é notícia falsa.");
+xpl(KLPM1N,"n1",0,"As palavras se relacionam pelo sentido. Sinônimos têm sentido parecido: alegre e contente. Antônimos têm sentido oposto: efêmero, que dura pouco, e duradouro. Homônimos têm o mesmo som e sentidos diferentes: cela e sela. E polissemia é uma palavra com vários sentidos, como banco.");
+xpl(KLPM1N,"n3",0,"Textos conversam com outros textos. A paródia recria um texto com humor ou crítica. A paráfrase diz a mesma ideia com outras palavras. A citação reproduz um trecho e indica a fonte. E a alusão faz uma referência indireta, sem citar.");
+xpl(KLPM1N,"n4",0,"No Trovadorismo, a poesia era cantada. Na cantiga de amor, um homem sofre por uma dama que não pode alcançar. Na cantiga de amigo, o eu lírico é feminino: a moça sente saudade do amado. E a cantiga de escárnio critica alguém de forma indireta, com ironia.");
+xpl(KLPM1N,"n5",0,"A literatura em língua portuguesa passou por movimentos em sequência. Primeiro o Trovadorismo, medieval. Depois o Humanismo e o Classicismo, de Camões. No Brasil, o Quinhentismo registrou a chegada dos portugueses. Depois vieram o Barroco e o Arcadismo.");
+xpl(KREDM1N,"o2",0,"A introdução da redação pode começar de vários jeitos. Com um dado estatístico, de uma fonte confiável como o IBGE. Com uma citação de um pensador. Com um fato histórico. Ou com uma lei, como a Constituição.");
+xpl(KREDM1N,"o4",0,"A redação do Enem é avaliada em cinco competências, cada uma valendo até 200 pontos. A 1 avalia a norma-padrão. A 2, se você entendeu o tema e o tipo de texto. A 3, a argumentação. A 4, a coesão entre as ideias. E a 5, a proposta de intervenção.");
+xpl(KMATM1N,"p2",0,"Uma função é uma regra que transforma cada número de entrada em um número de saída. Para calcular f(2), troque o x por 2 na regra e faça a conta. Em f(x) = 3x − 1, f(2) é 3 vezes 2, menos 1.");
+xpl(KMATM1N,"p3",0,"Na função quadrática, o sinal de a decide a concavidade: a positivo, a parábola abre para cima; a negativo, para baixo. E o delta, Δ, diz quantas raízes reais existem: Δ positivo, duas; Δ zero, uma; Δ negativo, nenhuma.");
+xpl(KMATM1N,"p5",0,"Na progressão geométrica, cada termo é o anterior multiplicado pela mesma razão, q. Para achar um termo distante, use aₙ = a₁ · qⁿ⁻¹. Em 3, 6, 12…, a razão é 2, e o quinto termo é 3 · 2⁴.");
+xpl(KFISM1N,"q1",0,"O Sistema Internacional padroniza as unidades no mundo todo. Força se mede em newton. Energia, em joule. Potência, em watt. Massa, em quilograma. E tempo, em segundo.");
+xpl(KFISM1N,"q5",0,"Trabalho é a energia transferida por uma força ao longo de um deslocamento: força vezes distância. Potência é o trabalho feito por segundo. A energia cinética, do movimento, é m · v² ÷ 2. E a energia potencial, da altura, é m · g · h.");
+xpl(KFISM1N,"q7",0,"Um objeto flutua quando o empuxo, a força da água para cima, equilibra o seu peso. Isso depende da densidade. O navio de aço é oco e desloca muita água, então flutua. Uma bolinha de aço maciça é mais densa que a água e afunda. O gelo é menos denso e flutua.");
+xpl(KQUIM1N,"r2",0,"Uma mistura homogênea tem uma fase só: parece uma coisa só, como água com sal dissolvido. Uma mistura heterogênea tem mais de uma fase, que dá para ver separadas, como água e óleo.");
+xpl(KQUIM1N,"r4",0,"Na tabela periódica, as propriedades seguem tendências. O raio atômico aumenta para baixo e para a esquerda, por isso o césio é enorme. A eletronegatividade aumenta para cima e para a direita, por isso o flúor é o mais eletronegativo.");
+xpl(KQUIM1N,"r5",0,"Semelhante dissolve semelhante: substâncias polares se misturam com polares, e apolares com apolares. A água é polar. A gordura é apolar, por isso a água sozinha não tira gordura, mas um solvente apolar, como a água-raz, tira.");
+xpl(KQUIM1N,"r6",0,"As funções inorgânicas se reconhecem pela fórmula. Ácidos liberam H⁺, como o HCl. Bases liberam OH⁻, como o NaOH. Sais vêm da reação de ácido com base, como o NaCl. E óxidos são formados com oxigênio, como o CO₂.");
+xpl(KBIOM1N,"s1",0,"O método científico é um caminho para investigar. Começa com uma observação, que gera uma pergunta. Depois vem uma hipótese, uma possível resposta. Ela é testada num experimento. E os resultados levam a uma conclusão.");
+xpl(KBIOM1N,"s3",0,"Cada organela tem uma função na célula. A mitocôndria faz a respiração celular e produz energia. O cloroplasto faz a fotossíntese. O ribossomo produz proteínas. O núcleo guarda o DNA. E o lisossomo faz a digestão dentro da célula.");
+xpl(KBIOM1N,"s4",0,"No ciclo do carbono, a fotossíntese retira gás carbônico do ar, e por isso reflorestar ajuda. A respiração dos seres vivos e a queima de combustíveis, como a gasolina, devolvem gás carbônico ao ar.");
+xpl(KBIOM1N,"s5",0,"Nas relações ecológicas, veja quem ganha e quem perde. No mutualismo, os dois ganham, como abelha e flor. No parasitismo, um ganha e o outro perde, como o carrapato. Na predação, um come o outro. No comensalismo, um ganha e o outro não é afetado.");
+xpl(KBIOM1N,"s6",0,"A eutrofização acontece quando esgoto e adubo chegam à água. Com nutrientes demais, as algas se multiplicam. Quando morrem, bactérias decompõem as algas e consomem o oxigênio da água, e os peixes morrem.");
+xpl(KHISM1N,"t1",0,"Fontes históricas são vestígios do passado, de vários tipos. Escritas, como cartas antigas. Materiais, como objetos e vasos. Iconográficas, como fotografias e pinturas. E orais, como a entrevista com uma pessoa que viveu a época.");
+xpl(KHISM1N,"t3",0,"Povos do Oriente antigo deixaram legados importantes. Os hebreus foram monoteístas, com um deus único. Os fenícios criaram um alfabeto que inspirou o nosso. Os persas construíram estradas e um correio real. E os mesopotâmios criaram a escrita cuneiforme.");
+xpl(KHISM1N,"t4",0,"Antes de 1492, a América tinha grandes civilizações. Os maias, na península de Iucatã. Os astecas, com a capital Tenochtitlán, no México. Os incas, na Cordilheira dos Andes. E, no Brasil, os marajoaras, na ilha de Marajó, famosos pela cerâmica.");
+xpl(KHISM1N,"t5",0,"A sociedade feudal tinha três grupos. O clero, que rezava. A nobreza, que guerreava e era dona das terras. E os servos, que trabalhavam a terra e pagavam obrigações, como a corveia, dias de trabalho nas terras do senhor.");
+xpl(KHISM1N,"t6",0,"Na Idade Média, dois mundos se destacavam no Oriente. O Islã nasceu na Península Arábica com o profeta Maomé e difundiu os algarismos arábicos. O Império Bizantino tinha capital em Constantinopla e teve imperadores como Justiniano.");
+xpl(KHISM1N,"t7",0,"O fim da Idade Média passa por vários fatos. As Cruzadas começaram em 1096. Por volta de 1324, Mansa Musa governava o rico Império do Mali. Em 1347 chegou a Peste Negra. E em 1453 Constantinopla caiu.");
+xpl(KGEOM1N,"u1",0,"Transformar a Terra redonda em mapa plano sempre distorce algo. A projeção de Mercator mantém as formas e as direções, boa para navegar, mas aumenta as áreas perto dos polos. A de Peters mantém as áreas. E a azimutal mantém as distâncias a partir de um ponto.");
+xpl(KGEOM1N,"u2",0,"As geotecnologias ajudam a entender o espaço. O GPS localiza um ponto usando satélites. O sensoriamento remoto usa imagens de satélite, por exemplo para acompanhar o desmatamento. E o SIG cruza várias camadas de dados num mesmo mapa.");
+xpl(KGEOM1N,"u3",0,"A Terra tem dois movimentos principais. A rotação, o giro em torno de si mesma em cerca de 24 horas, causa o dia e a noite e os fusos horários. A translação, a volta em torno do Sol, junto com a inclinação do eixo, causa as estações e os solstícios.");
+xpl(KGEOM1N,"u4",0,"As rochas são de três tipos. As magmáticas se formam do magma que esfria, como o granito. As sedimentares se formam de grãos compactados, como o arenito. E as metamórficas são rochas transformadas por calor e pressão, como o mármore.");
+xpl(KGEOM1N,"u5",0,"O Brasil é muito rico em água. A Bacia Amazônica é a maior do mundo. O rio São Francisco é chamado de rio da integração nacional. A Bacia do Paraná tem mais hidrelétricas. E o Aquífero Guarani é uma enorme reserva de água subterrânea.");
+xpl(KGEOM1N,"u6",0,"O geógrafo Aziz Ab’Sáber dividiu o Brasil em domínios que juntam relevo, clima e vegetação. O amazônico, de terras baixas florestadas. A Caatinga, de depressões semiáridas. O Cerrado, de chapadões. Os mares de morros, da Mata Atlântica. E as araucárias, nos planaltos frios do Sul.");
+xpl(KINGM1N,"j1",0,"Há duas formas rápidas de ler em inglês. [[Skimming]] é passar os olhos para pegar a ideia geral, olhando título e imagens. [[Scanning]] é procurar uma informação específica, como uma data ou um preço.");
+xpl(KINGM1N,"j2",0,"Prefixos e sufixos mudam o sentido das palavras em inglês. [[un-]] nega: [[unhappy]]. [[re-]] é de novo: [[rewrite]]. [[-less]] é sem: [[careless]]. [[-er]] é quem faz: [[teacher]]. E [[-ful]] é cheio de: [[careful]].");
+xpl(KINGM1N,"i3",0,"Os pronomes relativos ligam informações. [[Who]] é para pessoas, como [[the teacher]]. [[Which]] é para coisas, como [[the phone]]. E [[where]] é para lugares, como [[the city]].");
+xpl(KINGM1N,"j3",0,"O [[present perfect]] fala de algo que começou no passado e continua ou ainda importa: [[I have lived here since 2020]]. O [[past simple]] fala de algo terminado, num tempo definido: [[I lived in Rio in 2010]].");
+xpl(KINGM1N,"j4",0,"Falsos cognatos parecem palavras do português, mas têm outro sentido. [[Actually]] é na verdade, não atualmente. [[Pretend]] é fingir. [[Push]] é empurrar. [[Library]] é biblioteca. E [[parents]] são os pais, não os parentes.");
+xpl(KFILM1,"w1",0,"Antes da filosofia, o mundo era explicado pelos mitos: narrativas sagradas com deuses, como dizer que o raio é a ira de Zeus. A filosofia trouxe o logos, a explicação pela razão, com argumentos que podem ser questionados, como Tales dizendo que tudo vem da água.");
+xpl(KFILM1,"w2",0,"Os primeiros filósofos procuravam a arché, o princípio de todas as coisas. Para Tales, era a água. Heráclito dizia que tudo flui e muda. Parmênides, que o ser não muda. Pitágoras via tudo como número. E Demócrito falava em átomos.");
+xpl(KFILM1,"w4",0,"Na alegoria da caverna, de Platão, prisioneiros só veem sombras na parede e acham que aquilo é a realidade. Um deles se liberta, sai, é ofuscado pela luz e então vê as coisas reais. Depois volta para libertar os outros. Sair da caverna é passar da opinião ao conhecimento.");
+xpl(KFILM1,"w6",0,"Duas escolas gregas ensinavam a viver bem. Os estoicos, como Marco Aurélio, ensinavam a aceitar o que não depende de nós. Os epicuristas buscavam a felicidade nos prazeres simples, na amizade e na ausência de dor e de perturbação.");
+xpl(KFILM1,"w7",0,"O silogismo é um raciocínio em que duas premissas levam a uma conclusão. Se todo humano é mortal, e Sócrates é humano, a conclusão segue sozinha.");
+xpl(KFILM1,"w7",1,"Falácia é um argumento que parece certo, mas é falho. Ad hominem ataca a pessoa, não a ideia. O apelo à popularidade diz que é certo porque todo mundo faz. O apelo à autoridade diz que é verdade porque alguém famoso disse. E a falsa causa liga dois fatos só porque um veio depois do outro.");
+xpl(KSOCM1,"x3",0,"Para Weber, a ação social tem quatro tipos. Racional com relação a fins: agir pensando num objetivo, como estudar para passar no vestibular. Com relação a valores: agir por princípio. Afetiva: agir pela emoção. E tradicional: agir pelo costume.");
+xpl(KSOCM1,"x4",0,"Para Marx, a sociedade capitalista se divide em classes. A burguesia é dona dos meios de produção. O proletariado vende sua força de trabalho. A mais-valia é a parte do trabalho que não é paga ao trabalhador. E a alienação é quando ele não se reconhece no que produz.");
+xpl(KSOCM1,"x5",0,"Etnocentrismo é julgar outras culturas pelos valores da sua, achando que ela é superior. Relativismo cultural é tentar entender cada costume dentro do seu próprio contexto, perguntando qual é o sentido dele.");
+xpl(KSOCM1,"x6",0,"Socialização é como aprendemos a viver em sociedade. A primária acontece na infância, com a família, como aprender a falar. A secundária vem depois, em lugares como a escola e o trabalho.");
+xpl(KEDMM1,"ym2",0,"A lógica booleana trabalha só com verdadeiro e falso. Com E, o resultado só é verdadeiro se as duas partes forem verdadeiras. Com OU, basta uma parte verdadeira. E o NÃO inverte: o que é verdadeiro vira falso.");
+xpl(KEDMM1,"ym4",0,"Quando você digita o endereço de um site, o DNS descobre o endereço IP do servidor. O pedido viaja pela internet em pacotes, o servidor responde, e o navegador monta a página na sua tela.");
+xpl(KEDMM1,"ym5",0,"Os algoritmos das redes mostram mais do que você já curte, e isso cria uma bolha de filtro: você vê sempre opiniões parecidas. Seguir só quem pensa igual reforça a bolha. Ler fontes diferentes e checar antes de compartilhar ajudam a sair dela.");
+xpl(KLPM2N,"n2",0,"A poesia romântica brasileira teve três gerações. A primeira, de Gonçalves Dias, era nacionalista e indianista. A segunda, de Álvares de Azevedo, falava de morte e amor impossível: o mal do século. A terceira, de Castro Alves, era condoreira e denunciava a escravidão.");
+xpl(KLPM2N,"n3",0,"José de Alencar escreveu três tipos de romance. Os indianistas, com o indígena como herói, como Iracema e O Guarani. Os urbanos, sobre a sociedade do Rio de Janeiro, como Senhora e Lucíola. E os regionalistas, sobre o interior do Brasil, como O Sertanejo.");
+xpl(KLPM2N,"n4",0,"Machado de Assis é o grande nome do Realismo. Memórias Póstumas de Brás Cubas é narrado por um defunto-autor. Dom Casmurro deixa a dúvida se Capitu traiu Bentinho. O Alienista pergunta quem é o louco. E Quincas Borba traz a frase \"ao vencedor, as batatas\".");
+xpl(KLPM2N,"n5",0,"Modalizadores mostram o quanto o autor tem certeza do que diz. Talvez indica muita dúvida, possivelmente e provavelmente indicam cada vez mais chance, e certamente indica certeza.");
+xpl(KREDM2N,"o1",0,"O repertório sociocultural é uma referência reconhecida que fortalece o argumento. Pode ser legal, como a Constituição; estatístico, como dados do IBGE; artístico, como um filme; histórico, como a Lei Áurea; ou filosófico e sociológico, como as ideias de Zygmunt Bauman.");
+xpl(KREDM2N,"o2",0,"Há vários jeitos de sustentar a tese. Causa e consequência mostra o que provoca o problema e o que ele gera. Comparação usa o exemplo de outro lugar. Autoridade cita um especialista ou instituição. E exemplificação usa um caso real.");
+xpl(KREDM2N,"o3",0,"A proposta de intervenção completa, na redação do Enem, tem cinco elementos. Agente: quem vai fazer. Ação: o que vai ser feito. Meio: como. Finalidade: para quê. E detalhamento: uma informação a mais sobre algum dos outros.");
+xpl(KREDM2N,"o4",0,"Alguns desvios aparecem muito nas redações. Para tempo passado, use \"há\": há dois anos. \"A dois anos atrás\" está errado. \"Mas\" indica oposição; \"mais\" indica quantidade. E \"acerca de\" quer dizer sobre.");
+xpl(KMATM2N,"p1",0,"O determinante de uma matriz 2 × 2 é a multiplicação da diagonal principal menos a multiplicação da diagonal secundária. Na matriz com 2 e 1 em cima, 3 e 4 embaixo, é 2 × 4 menos 1 × 3.");
+xpl(KMATM2N,"p2",0,"Um sistema linear com duas equações pode ser visto como duas retas. Se elas se cruzam num ponto, há uma solução: possível e determinado. Se são a mesma reta, há infinitas soluções: possível e indeterminado. Se são paralelas, não há solução: impossível.");
+xpl(KMATM2N,"p3",0,"O radiano é outra forma de medir ângulos. Uma volta inteira, 360 graus, vale 2π radianos. Então 180 graus é π, 90 graus é π/2 e 270 graus é 3π/2.");
+xpl(KMATM2N,"p5",0,"Na contagem, a pergunta-chave é: a ordem importa? Se trocar a ordem muda o resultado, como presidente e vice ou uma senha, é arranjo. Se não muda, como uma comissão ou uma aposta na Mega-Sena, é combinação.");
+xpl(KMATM2N,"p7",0,"O volume do prisma e do cilindro é a área da base vezes a altura. A pirâmide e o cone têm um terço desse volume. E a esfera tem volume de quatro terços de π vezes o raio ao cubo.");
+xpl(KFISM2N,"q1",0,"Dilatação térmica é o aumento de tamanho de um material quando ele esquenta. Por isso trilhos e pontes têm folgas e juntas, e uma tampa de metal solta com água quente. A ferrugem é outra coisa: é uma reação química.");
+xpl(KFISM2N,"q3",0,"O motor do carro é uma máquina térmica de quatro tempos. Primeiro entra ar com combustível: admissão. O pistão comprime a mistura: compressão. Uma faísca causa a explosão, que empurra o pistão: expansão. E os gases queimados saem: escape.");
+xpl(KFISM2N,"q5",0,"O espelho côncavo é curvado para dentro e pode ampliar a imagem, como o de maquiagem, ou concentrar a luz, como no farol. O convexo é curvado para fora e mostra uma área maior, como o retrovisor da moto e o espelho de garagem.");
+xpl(KFISM2N,"q6",0,"Na miopia, a imagem se forma antes da retina, e quem tem enxerga mal de longe: usa lente divergente. Na hipermetropia, a imagem se forma depois da retina, e a pessoa enxerga mal de perto: usa lente convergente. O astigmatismo é corrigido com lente cilíndrica.");
+xpl(KQUIM2N,"r2",0,"Propriedades coligativas são mudanças que um soluto causa na água. A crioscopia baixa o ponto de congelamento, por isso se joga sal no gelo das estradas. A ebulioscopia aumenta o ponto de ebulição. A osmoscopia é a passagem de água, como na alface que murcha com sal. E a tonoscopia faz a água evaporar mais devagar.");
+xpl(KQUIM2N,"r4",0,"A cinética estuda a velocidade das reações. Elas ficam mais rápidas com temperatura maior, com mais superfície de contato, como um comprimido triturado, e com um catalisador. Temperatura baixa, como na geladeira, deixa as reações mais lentas.");
+xpl(KQUIM2N,"r5",0,"Pelo princípio de Le Chatelier, quando um equilíbrio químico é perturbado, ele se desloca para diminuir a perturbação. No refrigerante fechado, o gás está dissolvido sob pressão. Ao abrir, a pressão cai.");
+xpl(KQUIM2N,"r6",0,"Nas reações de oxirredução, um lado perde elétrons e o outro ganha. Perder elétrons é oxidação, e acontece no ânodo. Ganhar elétrons é redução, e acontece no cátodo. Numa pilha, os elétrons vão do ânodo para o cátodo pelo fio.");
+xpl(KBIOM2N,"s1",0,"Fungos não fazem fotossíntese: se alimentam absorvendo matéria orgânica. São fungos os cogumelos, o bolor e o fermento de pão. Protistas são seres simples, muitas vezes de uma célula só, como a ameba e o causador da malária.");
+xpl(KBIOM2N,"s2",0,"Os invertebrados se dividem em grupos. Esponjas são poríferos. Águas-vivas são cnidários. Minhocas são anelídeos, de corpo em anéis. Polvos são moluscos. Aranhas e insetos são artrópodes, com patas articuladas. E estrelas-do-mar são equinodermos.");
+xpl(KBIOM2N,"s3",0,"Os vertebrados se dividem em cinco classes. Peixes têm brânquias e nadadeiras. Anfíbios têm pele fina e passam por metamorfose. Répteis têm escamas secas e ovo com casca. Aves têm penas e bico. E mamíferos têm pelos e glândulas mamárias.");
+xpl(KBIOM2N,"s4",0,"O alimento faz um caminho pelo tubo digestório: entra pela boca, passa pela faringe e pelo esôfago, chega ao estômago, depois ao intestino delgado, onde os nutrientes são absorvidos, e ao intestino grosso, onde a água é reabsorvida.");
+xpl(KBIOM2N,"s5",0,"O ar entra pelo nariz, passa pela traqueia e pelos brônquios e chega aos alvéolos dos pulmões. Ali o oxigênio passa para o sangue. O coração bombeia esse sangue, que leva o oxigênio até as células do corpo.");
+xpl(KBIOM2N,"s6",0,"As glândulas produzem hormônios, mensageiros químicos do corpo. O pâncreas produz a insulina, que controla o açúcar no sangue. A tireoide produz a tiroxina. A suprarrenal produz a adrenalina, do susto. E a hipófise produz o hormônio do crescimento.");
+xpl(KBIOM2N,"s7",0,"O preservativo é o método que previne ISTs e também a gravidez. A vacina contra o HPV previne esse vírus. A pílula anticoncepcional só evita a gravidez. E tomar antibiótico por conta própria não previne nada e ainda cria bactérias resistentes.");
+xpl(KHISM2N,"t1",0,"A conquista da América pelos espanhóis foi rápida por vários motivos: epidemias de varíola mataram milhões de indígenas, povos rivais dos astecas se aliaram aos espanhóis, e eles tinham armas de ferro e cavalos.");
+xpl(KHISM2N,"t2",0,"No mercantilismo, a riqueza de um país era medida pelo ouro e pela prata acumulados: o metalismo. O ideal era exportar mais do que importar: a balança favorável. E pelo pacto colonial, a colônia só podia comerciar com a sua metrópole.");
+xpl(KHISM2N,"t4",0,"No fim do século XVII, foi achado ouro em Minas Gerais. Houve uma corrida do ouro, e novas vilas surgiram. Portugal cobrava o quinto, um quinto do ouro, e ameaçava com a derrama. Em 1763, a capital da colônia foi para o Rio de Janeiro.");
+xpl(KHISM2N,"t5",0,"Os pensadores iluministas defendiam a razão e criticavam o absolutismo. Montesquieu propôs a separação dos três poderes. Voltaire defendia a liberdade de expressão. Rousseau escreveu sobre o contrato social. E Locke defendia o direito à vida, à liberdade e à propriedade.");
+xpl(KHISM2N,"t6",0,"Antes da Revolução Francesa, a sociedade se dividia em três estados. O primeiro era o clero. O segundo, a nobreza. E o terceiro, todo o resto, da burguesia aos camponeses, que pagava os impostos.");
+xpl(KHISM2N,"t6",1,"A Revolução Francesa começou em 1789 com a queda da Bastilha. No mesmo ano veio a Declaração dos Direitos do Homem e do Cidadão. Entre 1792 e 1794 vieram a República e o período do Terror. E em 1799 Napoleão tomou o poder.");
+xpl(KGEOM2N,"u1",0,"A transição demográfica tem fases. No começo, nascem e morrem muitas pessoas. Com a melhora da saúde, a mortalidade cai. Depois a natalidade também cai. No fim, as duas ficam baixas e a população envelhece.");
+xpl(KGEOM2N,"u2",0,"O Brasil teve vários fluxos migratórios. No fim do século XIX, italianos e japoneses vieram trabalhar no café. Entre 1950 e 1980, muitos nordestinos foram para São Paulo com a industrialização. Sulistas levaram a soja ao Centro-Oeste. E no século XXI chegaram haitianos e venezuelanos.");
+xpl(KGEOM2N,"u3",0,"Alguns conceitos ajudam a entender as cidades. Conurbação é quando cidades vizinhas crescem e se juntam. Metrópole é a cidade que comanda uma região. Gentrificação é quando um bairro valoriza e expulsa os mais pobres. Segregação socioespacial é ricos e pobres vivendo em áreas separadas.");
+xpl(KGEOM2N,"u4",0,"O campo brasileiro tem dois modelos. O agronegócio usa grandes propriedades e máquinas e produz commodities como a soja para exportar. A agricultura familiar trabalha em pequenas propriedades, com a família, e produz alimentos como feijão e mandioca.");
+xpl(KINGM2N,"j1",0,"As frases com [[if]] mostram condições. A [[zero conditional]] fala de verdades gerais. A [[first]] fala de algo possível no futuro. A [[second]] fala de algo imaginário. E a [[third]] fala de algo no passado que não aconteceu.");
+xpl(KINGM2N,"j3",0,"Em inglês, alguns substantivos se contam e outros não. Com contáveis, como [[books]] e [[friends]], usamos [[many]]. Com incontáveis, como [[water]], [[money]] e [[information]], usamos [[much]].");
+xpl(KINGM2N,"j4",0,"Palavras que caem muito no Enem: [[global warming]] é aquecimento global, [[renewable energy]] é energia renovável, [[device]] é aparelho, [[data breach]] é vazamento de dados e [[waste]] é lixo ou desperdício.");
+xpl(KFILM2,"w2",0,"Descartes queria uma certeza que não pudesse ser posta em dúvida. Ele duvidou dos sentidos, que às vezes enganam, e até da matemática. Mas percebeu que, para duvidar, precisava estar pensando. E se pensa, existe.");
+xpl(KFILM2,"w3",0,"Os filósofos discutiam de onde vem o conhecimento. Para os racionalistas, como Descartes, ele vem da razão, e há ideias inatas. Para os empiristas, como Locke e Hume, ele vem da experiência, e a mente nasce como uma tábula rasa.");
+xpl(KFILM2,"w5",0,"Os contratualistas explicam o Estado como um contrato entre as pessoas. Para Hobbes, sem Estado haveria guerra de todos contra todos, então é preciso um Estado forte. Para Locke, o Estado existe para proteger a vida, a liberdade e a propriedade. Para Rousseau, deve seguir a vontade geral.");
+xpl(KSOCM2,"x1",0,"O fordismo organizou a fábrica com linha de montagem, produção em massa e grandes estoques. O toyotismo, depois, trouxe a produção enxuta: produzir só o necessário, na hora certa, o just in time, com trabalhadores que fazem várias funções.");
+xpl(KSOCM2,"x3",0,"Para Weber, há três tipos de dominação legítima. A tradicional se apoia no costume, como um rei que herda o trono. A carismática, nos dons de um líder admirado. E a racional-legal, nas leis, como um presidente eleito.");
+xpl(KSOCM2,"x4",0,"Para o sociólogo Marshall, a cidadania reúne três tipos de direito. Os civis são as liberdades, como a de expressão e a de ir e vir. Os políticos são participar do poder, como votar. E os sociais garantem bem-estar, como saúde e educação.");
+xpl(KSOCM2,"x5",0,"Movimentos sociais são ações coletivas que buscam mudanças, e muitas conquistas vieram deles. O movimento sufragista conquistou o voto feminino, no Brasil em 1932. O movimento negro lutou pela lei de cotas. O sanitarista, pela criação do SUS. E o ambientalista, pelas unidades de conservação.");
+xpl(KSOCM2,"x6",0,"Alguns pensadores criticaram a cultura de massa. Adorno e Horkheimer criaram o conceito de indústria cultural, a cultura feita como mercadoria. Bauman falou da modernidade líquida, de relações rápidas. E Guy Debord, da sociedade do espetáculo.");
+xpl(KEDMM2,"zm1",0,"SQL é a linguagem para consultar bancos de dados. Uma consulta tem três partes em ordem: SELECT escolhe as colunas, FROM diz de qual tabela e WHERE filtra os registros com uma condição.");
+xpl(KEDMM2,"zm2",0,"Uma simulação no computador testa cenários sem risco e sem custo real. Faz sentido para prever uma epidemia, treinar pilotos ou testar uma ponte antes de construir. Para uma conta simples, basta calcular.");
+xpl(KEDMM2,"zm3",0,"Criar um aplicativo segue etapas. Primeiro entender o problema e quem vai usar. Depois desenhar as telas num protótipo. Então programar, testar com usuários de verdade e, por fim, publicar e continuar melhorando.");
+xpl(KEDMM2,"zm4",0,"Golpes digitais dão sinais: urgência falsa, como \"sua conta será bloqueada em uma hora\", links com endereço estranho e pedidos do código que chegou por SMS. Mais seguro é digitar você mesmo o endereço oficial e conferir o cadeado do https.");
+xpl(KEDMM2,"zm5",0,"Nem tudo na internet pode ser usado livremente. Obras em domínio público são de uso livre. A licença Creative Commons BY permite usar dando crédito. A BY-NC só permite uso não comercial. E \"todos os direitos reservados\" exige autorização.");
+xpl(KLPM3N,"n1",0,"A poesia de 30 amadureceu as ideias modernistas. Drummond escreveu \"No meio do caminho tinha uma pedra\". Cecília Meireles escreveu o Romanceiro da Inconfidência. Vinicius de Moraes ficou famoso pelos sonetos de amor. E Murilo Mendes fez uma poesia surrealista e religiosa.");
+xpl(KLPM3N,"n2",0,"A literatura brasileira contemporânea tem vozes muito diversas. Carolina Maria de Jesus escreveu Quarto de Despejo, sobre a vida na favela. Conceição Evaristo escreveu Ponciá Vicêncio. Ariano Suassuna, o Auto da Compadecida. E Itamar Vieira Junior, Torto Arado.");
+xpl(KLPM3N,"n3",0,"Também se escreve em português na África, e o Brasil tem uma forte literatura indígena. Mia Couto é de Moçambique. Pepetela é de Angola. Ailton Krenak é do povo Krenak. E Daniel Munduruku, do povo Munduruku.");
+xpl(KLPM3N,"n6",0,"Cada termo tem uma função na oração. Sujeito é quem faz ou de quem se fala. Objeto direto completa o verbo sem preposição: comprei pão. Objeto indireto completa com preposição: gosto de música. Predicativo do sujeito dá uma característica a ele. E adjunto adverbial indica uma circunstância, como tempo.");
+xpl(KMATM3N,"p1",0,"Cada tipo de função tem um gráfico típico. A função afim é uma reta: sobe se for crescente e desce se for decrescente. A quadrática é uma parábola. E a exponencial é uma curva que cresce cada vez mais rápido.");
+xpl(KMATM3N,"p3",0,"Para calcular a área de uma figura composta, divida em partes conhecidas, como retângulos e quadrados. Some as áreas que fazem parte da figura e subtraia as que foram retiradas.");
+xpl(KMATM3N,"p4",0,"O Enem cobra muita conversão de unidades. 1 hectare são 10.000 metros quadrados. 1 metro cúbico são 1.000 litros. 1 quilômetro são 1.000 metros. E 1 hora são 3.600 segundos.");
+xpl(KMATM3N,"p5",0,"Porcentagens seguidas se multiplicam, não se somam. Subir 20% é multiplicar por 1,2. Descer 20% é multiplicar por 0,8. Por isso, subir 20% e depois descer 20% não volta ao preço original.");
+xpl(KFISM3N,"q2",0,"Uma casa tem proteções elétricas. O disjuntor desliga o circuito quando há sobrecarga. O fio terra desvia a corrente perigosa para o chão. O DR desliga se houver fuga de corrente, como num choque. E o para-raios conduz o raio para a terra com segurança.");
+xpl(KFISM3N,"q3",0,"Numa usina, a turbina gira o gerador, e o ímã girando induz corrente elétrica: é a indução eletromagnética. Um transformador eleva a tensão para a energia viajar pelas linhas de transmissão perdendo menos. Perto das casas, outro transformador baixa a tensão.");
+xpl(KFISM3N,"q4",0,"A física moderna está na tecnologia do dia a dia. A relatividade corrige o tempo dos satélites do GPS. O efeito fotoelétrico explica o painel solar. E = mc² explica a energia das usinas nucleares. E a física quântica está no laser e nos chips.");
+xpl(KFISM3N,"q5",0,"Na fissão nuclear, um núcleo pesado, como o do urânio, se divide e libera energia: é o que acontece em usinas como Angra. Na fusão, núcleos leves se juntam, como o hidrogênio virando hélio no Sol.");
+xpl(KBIOM3N,"s1",0,"O heredograma é o desenho da herança numa família. O quadrado representa um homem e o círculo, uma mulher. O símbolo pintado indica quem tem a característica. E uma linha horizontal entre dois símbolos indica um casal.");
+xpl(KBIOM3N,"s2",0,"Uma nova espécie pode surgir quando uma população é separada por uma barreira, como um rio ou uma montanha. Cada grupo se adapta ao seu ambiente e, com o tempo, eles ficam tão diferentes que já não se reproduzem entre si.");
+xpl(KBIOM3N,"s3",0,"Sucessão ecológica é a mudança gradual de uma comunidade. Numa rocha nua, chegam primeiro os liquens, os pioneiros. Depois vêm musgos e capins, depois arbustos e, por fim, a floresta, a comunidade clímax.");
+xpl(KBIOM3N,"s4",0,"Cada problema ambiental global tem uma causa principal. O aquecimento global vem do gás carbônico e do metano. O buraco na camada de ozônio, dos CFCs. A chuva ácida, dos óxidos de enxofre e nitrogênio. E a eutrofização, de esgoto e adubo na água.");
+xpl(KBIOM3N,"s5",0,"A biotecnologia usa a biologia para criar ferramentas. O CRISPR edita genes. A vacina de mRNA ensina a célula a fabricar uma proteína do vírus, para o corpo aprender a se defender. O transgênico recebe um gene de outra espécie. E o teste de DNA identifica pessoas e parentesco.");
+xpl(KBIOM3N,"s6",0,"Muitas doenças estão ligadas ao ambiente e ao saneamento. A dengue é transmitida pelo mosquito Aedes aegypti. A doença de Chagas, pelo barbeiro. A leptospirose, pela urina de rato, comum em enchentes. E a esquistossomose, por água com caramujos contaminados.");
+xpl(KHISM3N,"t1",0,"Na Primeira República, os grandes fazendeiros, os coronéis, controlavam o voto da sua região: o voto de cabresto. São Paulo e Minas Gerais se revezavam na presidência, na política do café com leite. E pela política dos governadores, presidente e estados se apoiavam.");
+xpl(KHISM3N,"t2",0,"Getúlio Vargas chegou ao poder com a Revolução de 1930. Em 1932, São Paulo se rebelou na Revolução Constitucionalista. Em 1937, Vargas implantou a ditadura do Estado Novo. Em 1943, criou a CLT, com as leis trabalhistas. E foi deposto em 1945.");
+xpl(KHISM3N,"t3",0,"A ditadura militar começou com o golpe de 1964. O AI-5, de 1968, fechou o Congresso e aumentou a censura e a repressão. A Lei da Anistia, de 1979, permitiu a volta dos exilados. Em 1984, as Diretas Já foram às ruas. E o regime terminou em 1985.");
+xpl(KHISM3N,"t4",0,"Depois da ditadura, a Constituição de 1988 garantiu direitos. Em 1994, o Plano Real controlou a hiperinflação. Em 2013, as Jornadas de Junho levaram milhões às ruas. E em 2020 veio a pandemia de covid-19.");
+xpl(KHISM3N,"t5",0,"Alguns fatos marcaram o século XXI. Os atentados de 11 de setembro levaram à guerra ao terror. A crise de 2008 causou uma recessão mundial. A Primavera Árabe derrubou governos no norte da África. E a pandemia acelerou o trabalho remoto.");
+xpl(KGEOM3N,"u1",0,"Os países negociam o clima em conferências. A Eco-92, no Rio, criou a convenção do clima. O Protocolo de Quioto, de 1997, deu metas aos países ricos. O Acordo de Paris, de 2015, busca limitar o aquecimento entre 1,5 e 2 graus. E a COP30, em Belém, em 2025, foi a primeira na Amazônia.");
+xpl(KGEOM3N,"u3",0,"A Amazônia sofre pressões como a grilagem, que é ocupar terras públicas de forma ilegal, e o garimpo ilegal, que contamina os rios com mercúrio. As terras indígenas demarcadas e o monitoramento por satélite ajudam a protegê-la.");
+xpl(KGEOM3N,"u4",0,"A política mundial tem grupos e alianças. A OTAN é uma aliança militar liderada pelos Estados Unidos. O BRICS reúne economias emergentes, como o Brasil. O G7 reúne sete economias ricas. E a ONU reúne quase todos os países do mundo.");
+xpl(KGEOM3N,"u5",0,"O IDH, Índice de Desenvolvimento Humano, mede três coisas: saúde, pela expectativa de vida; educação, pelos anos de estudo; e renda por pessoa. Vai de 0 a 1.");
+xpl(KINGM3N,"j2",0,"Para ler gráficos em inglês: [[increase]] é aumento, [[decrease]] é queda, [[remained stable]] é ficou estável, [[twice as many]] é o dobro e [[peak]] é o pico.");
+xpl(KINGM3N,"j3",0,"No Enem de Inglês, não é preciso traduzir tudo. Leia primeiro a pergunta e as alternativas, para saber o que procurar. Olhe o título e as imagens, procure no texto o trecho certo e só então escolha a resposta.");
+xpl(KFILM3,"w1",0,"Para Hegel, as ideias e a história avançam pela dialética. Uma ideia, a tese, encontra a ideia contrária, a antítese. Do choque entre as duas surge algo novo, a síntese, que supera as duas. Marx usou a dialética para pensar a economia e a luta de classes.");
+xpl(KFILM3,"w2",0,"Nietzsche anunciou a \"morte de Deus\", a crise dos valores tradicionais. Ele propôs o além-do-homem, alguém que cria os próprios valores. Falou da vontade de potência, a força de afirmar a vida. E do eterno retorno: viver como se cada momento fosse se repetir para sempre.");
+xpl(KFILM3,"w5",0,"Foucault usou o panóptico, uma prisão em que o guarda vê todos sem ser visto, como símbolo da sociedade da vigilância. Quem acha que está sendo observado o tempo todo passa a se controlar sozinho.");
+xpl(KFILM3,"w7",0,"A ética aplicada discute dilemas novos. A edição genética pergunta se podemos escolher características de bebês. O carro autônomo, quem decide num acidente. O reconhecimento facial, até onde vai a privacidade. E a IA que escreve, de quem é a autoria.");
+xpl(KSOCM3,"x2",0,"Alguns autores tentaram explicar o Brasil. Gilberto Freyre escreveu Casa-Grande & Senzala. Sérgio Buarque de Holanda criou a ideia do homem cordial. Darcy Ribeiro escreveu O Povo Brasileiro. E Florestan Fernandes criticou o mito da democracia racial.");
+xpl(KSOCM3,"x4",0,"Para a sociologia, gênero é uma construção social dos papéis de homens e mulheres. A divisão sexual do trabalho atribui tarefas por gênero. A dupla jornada é trabalhar fora e em casa. A Lei Maria da Penha combate a violência doméstica. E feminicídio é o assassinato de uma mulher por ela ser mulher.");
+xpl(KSOCM3,"x5",0,"Os jovens podem participar da sociedade de vários jeitos. A participação institucional usa canais oficiais, como votar a partir dos 16 anos ou o grêmio estudantil. A não institucional acontece fora deles, como manifestações e abaixo-assinados.");
+xpl(KEDMM3,"vm1",0,"Nos métodos ágeis, como o Scrum, o trabalho é dividido em ciclos curtos, os sprints. Em cada um, a equipe planeja o que vai fazer, trabalha com reuniões diárias curtas, entrega uma parte que funciona e revisa como melhorar.");
+xpl(KEDMM3,"vm2",0,"A IA generativa produz textos e imagens prevendo o que vem a seguir, com base em muitos exemplos. Ela pode errar e inventar com confiança. Por isso, confira os dados em fontes confiáveis, peça que explique o raciocínio e não coloque dados pessoais de outras pessoas.");
+xpl(KEDMM3,"vm4",0,"Pela LGPD, dado pessoal é qualquer informação que identifica alguém, como nome, e-mail e endereço. Dado sensível é o que pode gerar discriminação e exige proteção maior, como saúde, religião e biometria, como a impressão digital.");
+xpl(KEDMM3,"vm5",0,"Para montar um portfólio, escolha um problema real, crie uma solução simples, teste com pessoas e publique o resultado. Projetos de verdade mostram o que você sabe fazer.");
+xpl(KREDM3N,"o1",0,"Algumas regras zeram a redação do Enem: fugir totalmente do tema, escrever até sete linhas ou não escrever um texto dissertativo-argumentativo, como fazer um poema. Erros de acento tiram pontos, mas não zeram. E o título é opcional.");
+xpl(KREDM3N,"o2",0,"No dia da prova, planeje antes de escrever. Leia o tema e os textos motivadores, defina sua tese, escolha dois argumentos com repertório, escreva o rascunho e, por fim, revise e passe a limpo.");
+xpl(KREDM3N,"o3",0,"Conhecer os temas anteriores ajuda a entender o estilo do Enem: problemas sociais brasileiros. 2019: o acesso ao cinema. 2020: o estigma das doenças mentais. 2021: a invisibilidade e o registro civil. 2022: povos e comunidades tradicionais. 2023: o trabalho de cuidado feito pela mulher.");
+xpl(KREDM3N,"o4",0,"Uma redação nota 1000 usa repertório ligado ao argumento, e não só citado de enfeite. Usa conectivos que amarram os parágrafos. E faz uma proposta de intervenção completa, que respeita os direitos humanos.");
+
 /* ===================== LOTE 20 · SCORM demo: POP Rastreabilidade de lote de produto devolvido ===================== */
 /* ---------- vídeo local (mp4 dentro do pacote) com resumo enquanto o vídeo não existe ---------- */
 (function(){const v0=VW.video.view;VW.video.view=(s,sl)=>sl.src?lvidView(s,sl):v0(s,sl)})();
@@ -15095,7 +15611,7 @@ function aula(){const U=V.node.unit,s=U.slides[V.si],last=V.si===U.slides.length
   else if(ck&&!seen){act='tochk';label='Continuar';en=wdone}
   else{act=last?'aulafim':'snext';label=last?'Concluir aula':'Continuar';en=wdone}
   if(V.node.sbx){act='aulafim';label='Fechar planilha';en=true}
-  const body=inChk?vwCheck(ck,st):`<p class="ptxt" key="${pi}">${esc(parts[pi])}</p>${parts.length>1?`<div class="pdots2">${parts.map((_,i)=>`<i class="${i<=pi?'on':''}"></i>`).join('')}</div>`:''}${s.vis||''}${W?`<div class="vw">${W.view(st,s)}</div>`:''}
+  const body=inChk?vwCheck(ck,st):`<p class="ptxt" key="${pi}">${esc(String(parts[pi]).replace(/\[\[([^[\]]+)\]\]/g,'$1'))}</p>${parts.length>1?`<div class="pdots2">${parts.map((_,i)=>`<i class="${i<=pi?'on':''}"></i>`).join('')}</div>`:''}${s.vis||''}${W?`<div class="vw">${W.view(st,s)}</div>`:''}
     ${(s.demos||[]).length?`<div class="demos">${s.demos.map((d,i)=>`<button class="demo" data-act="demo" data-v="${i}"><i>${IC.speaker}</i><span>${esc(d[0])}${d[1]?`<small>${esc(d[1])}</small>`:''}</span></button>`).join('')}</div>`:''}`;
   if(s.w==='chat'&&!inChk)return `${tint(V.c.t)}<div class="wrap themed chatfull"><div class="phead"><button class="x" data-act="back" aria-label="Sair">${IC.x}</button><div class="track"><i style="width:${(V.si+1)/U.slides.length*100}%"></i></div></div>
    <span class="eyebrow cfeb" style="color:${U.col}">${esc(s.h)}</span><div class="vw cf">${W.view(st,s)}</div>
@@ -15684,7 +16200,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
      else if(n.k==='badge'){V={screen:'badge',...base};S.done[n.id]=true;save();render()}
      else startPractice(n);break}
    case'demo':{const d=V.node.unit.slides[V.si].demos[+v];const dur=playSeq(d[2]);mood('listen',dur);break}
-   case'narr':falar(narrText());break;
+   case'narr':falar(V.screen==='aula'&&V.node&&V.node.unit?narrTela():narrText());break;
+    case'ouvpular':_lk=null;ouvLock();break;
    case'orc':orcAct(v);break;
    case'lab':V={screen:'lab',c:V.c,from:V.from,lab:PATHS[V.c.path].lab};render();break;
    case'lab2':labAct(v);break;
