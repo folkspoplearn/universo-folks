@@ -32,6 +32,13 @@ Toda decisão do cliente entra aqui com data. Quando uma decisão contradiz o ar
 
 - **Layout (2026-12-18):** o cliente mandou o kit de layout do protótipo (HTML + CSS + prints de 18 telas). Web e app seguem esse kit à risca; a Escola vai usar o novo modelo de aula (telas 07 a 11) depois da aprovação do João. Detalhes em `front-end-telas.md`.
 
+- **Explicação falada antes de responder (2026-12-18):** em **todas as séries da Escola** (1º ano ao médio), a explicação de cada tela da aula é **lida em voz alta sozinha** antes da pergunta. O aluno ouve o que vai precisar saber e só então responde. O cliente reforçou que é isso que diferencia o app do Duolingo: ensinar antes de exercitar. Isso substitui a regra de 2026-11-18 ("só o 1º ano lê sozinho"). Detalhes na ADR 0017.
+  - O conteúdo da Escola vem com `narration: "auto"` em todos os cursos.
+  - 474 telas que pediam resposta sem ter explicado nada antes ganharam uma explicação curta no `text`, antes da instrução.
+  - Palavras em inglês no texto vão entre `[[ ]]`: são lidas com voz em inglês, e os colchetes nunca aparecem na tela (`withoutMarks`).
+  - **Atividade em espera:** enquanto a explicação toca (e enquanto o texto ainda aparece em partes), a atividade fica apagada e sem toque, com um aviso "Ouça a explicação · Pular". Com a narração desligada nos Ajustes ou sem voz no aparelho, não há espera.
+  - O botão de alto-falante repete a explicação e a pergunta da tela.
+
 ## Herdado do protótipo (aceito)
 - Plano grátis: unidades 1 e 2 de cada curso; 1 rodada/dia de prática infinita (12 exercícios); 1 jam/dia.
 - Anúncio com recompensa só para **adultos**, nunca no meio da lição, nunca em empresa nem no Premium.

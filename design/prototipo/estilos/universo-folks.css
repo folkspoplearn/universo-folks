@@ -1079,3 +1079,26 @@ body.scorm .themed>.back[data-act="go"],body.scorm .tag.t-prem,body.scorm .thero
 .rsp-c{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#ffc4d4,#ff5f8f);box-shadow:0 0 0 10px rgba(255,95,143,.15);transition:transform 4s linear;transform:scale(.6);display:grid;place-items:center;color:#4a0f24;font-weight:900;font-size:26px}
 .rsp-c.in{transform:scale(1.15)}.rsp-c.hold{transform:scale(1.15)}.rsp-c.out{transform:scale(.6)}
 .rsp-t{margin-top:16px;font-size:18px;font-weight:800;text-align:center}.rsp-n{font-size:12px;color:#94a3b8;margin-top:4px;text-align:center}
+
+/* ===== textos das atividades da Escola: legíveis, sem quebrar palavra no meio (ajuste 2026-12-18) ===== */
+.knum.ktxt{display:block;max-width:100%;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:none;background:none;padding:0 4px}
+.knum.kt-m{font-size:30px!important}
+.knum.kt-s{font-size:22px!important;line-height:1.15}
+.knum.kt-xs{font-size:17px!important;line-height:1.2}
+.knum.kt-xxs{font-size:14px!important;line-height:1.25}
+.ksitem .knum.kt-m{font-size:34px!important}.ksitem .knum.kt-s{font-size:24px!important}.ksitem .knum.kt-xs{font-size:19px!important}.ksitem .knum.kt-xxs{font-size:15px!important}
+.kcard.pic .knum.ktxt{color:#fff;text-shadow:none;letter-spacing:.01em}
+.kcard.pic:has(.ktxt){min-height:64px;padding:10px 8px}
+.kgrid.g2 .kcard.pic:has(.ktxt){min-height:60px}
+.kcard.pic.ok .knum.ktxt{color:#eafff1}
+.kname.fr{font-size:22px;letter-spacing:.01em;line-height:1.3;padding:12px 18px;max-width:100%}
+.ksitem{max-width:100%}
+
+/* trava leve: enquanto a explicação é falada, a atividade espera (ajuste 2026-12-18) */
+.vw.ouvindo{opacity:.45;pointer-events:none;filter:saturate(.6);transition:opacity .3s}
+.ouvchip{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 4px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,210,61,.35);background:rgba(255,210,61,.1);color:#ffe8a3;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.ouvchip i{display:grid;place-items:center;width:22px;height:22px;animation:ouvp 1.1s ease-in-out infinite}
+.ouvchip i svg{width:20px;height:20px}
+.ouvchip span{flex:1;text-align:left}
+.ouvchip b{font-weight:800;color:#ffd23d;padding:4px 10px;border-radius:10px;background:rgba(255,210,61,.16)}
+@keyframes ouvp{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
