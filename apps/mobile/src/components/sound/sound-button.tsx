@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, cancelAnimation } from 'react-native-reanimated';
-import { colors, radius, type SoundSpec } from '@folks/shared';
+import { PROTO_ICONS, colors, type SoundSpec } from '@folks/shared';
+import { SvgXml } from 'react-native-svg';
 import { useStill } from '@/lib/motion';
 import { Text } from '@/components/ui';
 
@@ -38,18 +39,17 @@ export function SoundButton({ label, caption, playing, onPress, big, style }: { 
       accessibilityState={{ busy: playing }}
       style={({ pressed }) => [{
         flexDirection: 'row', alignItems: 'center', gap: 12,
-        paddingVertical: big ? 16 : 12, paddingHorizontal: 14, borderRadius: radius.md,
-        backgroundColor: playing ? `${colors.amber}1f` : 'rgba(255,255,255,0.05)',
-        borderWidth: 1.5, borderColor: playing ? colors.amber : colors.cardBorder,
+        paddingVertical: big ? 14 : 10, paddingHorizontal: 12, borderRadius: 14,
+        backgroundColor: playing ? 'rgba(61,139,255,0.12)' : 'rgba(255,255,255,0.05)',
+        borderWidth: 1, borderColor: playing ? colors.blue : 'rgba(255,255,255,0.12)',
       }, pressed && { transform: [{ scale: 0.98 }] }, style]}>
-      <View style={{ width: big ? 46 : 38, height: big ? 46 : 38, borderRadius: 99, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' }}>
-        <Text weight="black" size={big ? 18 : 15} style={{ color: colors.onAmber, marginLeft: playing ? 0 : 2 }}>{playing ? '■' : '▶'}</Text>
+      <View style={{ width: big ? 48 : 42, height: big ? 48 : 42, borderRadius: 12, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', boxShadow: `0 3px 0 ${colors.blueDark}` }}>
+        {playing ? <SoundBars on color="#fff" /> : <SvgXml xml={PROTO_ICONS.speaker} width={22} height={22} />}
       </View>
       <View style={{ flex: 1 }}>
-        <Text weight="black" size={big ? 16 : 15}>{label}</Text>
-        {caption ? <Text tone="muted" size={13}>{caption}</Text> : null}
+        <Text weight="bold" size={big ? 16 : 15}>{label}</Text>
+        {caption ? <Text weight="semibold" size={13} style={{ color: colors.dim }}>{caption}</Text> : null}
       </View>
-      <SoundBars on={playing} />
     </Pressable>
   );
 }

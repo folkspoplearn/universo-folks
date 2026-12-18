@@ -24,3 +24,6 @@ export type { CharacterMood } from './characters';
 export * as tokens from './tokens';
 export { colors, font, radius, space, badgeColor, badgeLabel, planetColor } from './tokens';
 export * as fmt from './format';
+export * from './art';
+export * from './slide-visual';
+export * from './series';

@@ -37,15 +37,45 @@ export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd:
   }
 }
 
-/** "Confere rapidinho": pergunta solta da tela ou do vídeo, corrigida na hora e sem nota. */
+/**
+ * "Confere rapidinho" (vwCheck do protótipo): pergunta solta da tela ou do vídeo, corrigida na hora e sem nota.
+ * Pergunta de escolha usa o visual do protótipo (.vwchk, .vwopt, .vwwhy); os outros tipos (ligar, ordenar...)
+ * usam a atividade de sempre dentro do mesmo quadro.
+ */
 export function QuickCheck({ check, onEnd }: { check: ReturnType<typeof checkActivityOf>; onEnd: (ok: boolean) => void }) {
   if (!check) return null;
+  const a = check.activity;
+  const simple = a.kind === 'choices' && a.mode === 'right' && a.steps.length === 1 && !a.steps[0].board && !a.steps[0].message && !a.steps[0].item && !a.steps[0].options.some((o) => o.board || o.token);
   return (
-    <section aria-label="Confere rapidinho">
-      <div className="text-xs font-extrabold uppercase tracking-wide text-amber">Confere rapidinho</div>
-      {check.prompt && <h3 className="mb-4 mt-1 text-lg font-extrabold">{check.prompt}</h3>}
-      <ActivityPlayer activity={check.activity} onEnd={onEnd} />
+    <section className="vwchk" aria-label="Confere rapidinho">
+      <span className="eyebrow">Confere rapidinho</span>
+      {check.prompt && <h3>{check.prompt}</h3>}
+      {simple ? <VwChoices a={a as ChoicesActivity} onEnd={onEnd} /> : <ActivityPlayer activity={a} onEnd={onEnd} />}
     </section>
+  );
+}
+
+/** As opções do "Confere rapidinho": a errada fica marcada com o porquê e dá para tentar de novo; a certa fecha. */
+function VwChoices({ a, onEnd }: P<ChoicesActivity>) {
+  const [s, setS] = useState(startChoices);
+  const step = a.steps[0];
+  const settled = choiceSettled(a, s);
+  const chosen = s.picked === null ? null : step.options[s.picked];
+  function pick(k: number) {
+    const p = pickChoice(a, s, k);
+    setS(p);
+    if (choiceSettled(a, p) && !settled) onEnd(true);
+  }
+  return (
+    <>
+      {step.options.map((o, k) => {
+        const wrong = s.tried.includes(k);
+        return <button key={k} className={cx('vwopt', settled && s.picked === k && 'ok', wrong && 'no')} disabled={wrong || settled} onClick={() => pick(k)}>{o.text}</button>;
+      })}
+      {chosen && (settled
+        ? <div className="vwwhy ok" role="status"><b>Isso!</b> {chosen.why ?? step.after}</div>
+        : <div className="vwwhy no" role="status"><b>Não é isso.</b> {chosen.why ?? 'Leia de novo e tente outra.'}</div>)}
+    </>
   );
 }
 

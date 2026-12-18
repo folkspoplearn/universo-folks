@@ -7,8 +7,8 @@ import type { Area } from '@folks/shared';
 import { AreaGuard } from './guard';
 import { ToastProvider } from './admin';
 import { UserMenu } from './user-menu';
+import { ProtoTabs } from './proto/tabs';
 import { Loading, cx } from './ui';
-import { useSession } from '@/lib/session';
 
 export function Logo() {
   return (
@@ -60,42 +60,17 @@ export function PanelShell({ area, title, nav, children }: { area: Area; title: 
   );
 }
 
-/** Área de estudo (colaborador e aluno): visual do protótipo, abas Início e Cursos. */
+/**
+ * Área de estudo (colaborador e aluno): o layout do protótipo do cliente (app/estudar/proto.css, só vale dentro do `.uf`).
+ * Sem barra de topo: cada tela tem o seu .hud e a barra de abas (nav.tabs) fica embaixo, ou na lateral a partir de 960 px.
+ */
 export function StudyShell({ children }: { children: React.ReactNode }) {
-  const path = usePathname();
-  const { context } = useSession();
-  const nav: NavItem[] = [
-    { href: '/estudar', label: 'Início', icon: '🏠', exact: true },
-    { href: '/estudar/planetas', label: 'Cursos', icon: '🪐' },
-    { href: '/estudar/certificados', label: 'Certificados', icon: '🏆' },
-    // aluno individual (B2C) assina pelo Asaas; colaborador tem o acesso da empresa
-    ...(context?.mode === 'B2C' ? [{ href: '/estudar/premium', label: 'Premium', icon: '👑' }] : []),
-  ];
   return (
     <AreaGuard area="estudar">
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/75 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-          <Logo />
-          <nav className="hidden gap-1 sm:flex">
-            {nav.map((n) => (
-              <Link key={n.href} href={n.href} className={cx('rounded-full px-4 py-2 text-sm font-bold', isActive(path, n) ? 'bg-amber/15 text-amber' : 'text-muted hover:text-ink')}>
-                <span aria-hidden className="mr-1.5">{n.icon}</span>{n.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="ml-auto"><UserMenu /></div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 pb-24 pt-6">
-        <Suspense fallback={<Loading />}>{children}</Suspense>
-      </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-line bg-bg-2/95 py-2 sm:hidden">
-        {nav.map((n) => (
-          <Link key={n.href} href={n.href} className={cx('flex flex-col items-center text-[11px] font-bold', isActive(path, n) ? 'text-amber' : 'text-dim')}>
-            <span className="text-lg" aria-hidden>{n.icon}</span>{n.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="uf">
+        <Suspense fallback={<div className="wrap"><Loading /></div>}>{children}</Suspense>
+        <Suspense fallback={null}><ProtoTabs /></Suspense>
+      </div>
     </AreaGuard>
   );
 }

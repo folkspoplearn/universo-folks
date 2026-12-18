@@ -1,90 +1,155 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { fmt, type Trail, type TrailLesson } from '@folks/shared';
+import { fmt, lessonIcon, nodeIconSvg, orbSvg, planetName, protoShade, type Trail, type TrailLesson } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { Card, ErrorBox, Loading, PageTitle, Progress, cx } from '@/components/ui';
+import { ErrorBox, Loading } from '@/components/ui';
+import { Astro, Back, Hero, PlanetArt, Raw, Tint, cx, themeCols, vars } from '@/components/proto/ui';
 
-const TYPE: Record<string, { icon: string; label: string }> = {
-  LESSON: { icon: '📖', label: 'Aula' },
-  VIDEO: { icon: '🎬', label: 'Vídeo' },
-  PRACTICE: { icon: '🎯', label: 'Prática' },
-  INTERACTIVE: { icon: '🧩', label: 'Interativo' },
-};
+/** zigue-zague das etapas, como no protótipo (off) */
+const OFF = [0, -62, -88, -62, 0, 62, 88, 62];
+type NodeState = 'done' | 'cur' | 'open' | 'lock';
 
+/** Trilha do curso (course() do protótipo): cabeçalho do planeta, prática infinita, unidades e etapas em caminho. */
 export default function CursoPage() {
   const { id } = useParams<{ id: string }>();
+  const de = useSearchParams().get('de');
   const { api } = useSession();
   const q = useQuery({ queryKey: ['trail', id], queryFn: () => api.learning.trail(id) });
-  if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
-  const t = q.data!;
+  const t = q.data;
+  const cols = themeCols(t?.planet);
+  const q2 = de === 'cursos' ? '?de=cursos' : '';
   return (
     <>
-      <PageTitle back={{ href: `/estudar/planeta/${t.planet.slug}`, label: t.planet.name }} title={t.course.title}
-        subtitle={`${t.completedLessons} de ${t.totalLessons} etapas concluídas`} />
-      <Progress value={t.progressPct} className="mb-8 h-3" />
-      <div className="flex flex-col gap-6">
-        {t.units.map((u) => (
-          <section key={u.id}>
-            <div className="mb-3 flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl text-sm font-extrabold text-bg" style={{ background: u.themeColor ?? '#ffb020' }}>{u.number}</span>
-              <div>
-                <h2 className="font-extrabold">{u.title}</h2>
-                <div className="text-xs text-dim">{u.locked ? (u.lockReason === 'PREMIUM_REQUIRED' ? `🔒 ${t.requiredPlan ?? 'Premium'}` : '🔒 Bloqueada') : u.accessTier === 'FREE' ? 'Grátis' : 'Premium'}</div>
+      {t && <Tint th={cols[0]} th2={cols[3]} />}
+      <div className="wrap themed">
+        {t ? <Back href={`/estudar/planeta/${t.planet.slug}${q2}`}>Planeta {planetName(t.planet.name)}</Back> : <Back href="/estudar">Voltar</Back>}
+        {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} onRetry={() => q.refetch()} /> : t && (
+          <>
+            <Hero compact a={cols[0]} b={protoShade(cols[1], 0.1)} eyebrow={`Planeta ${planetName(t.planet.name)}`} title={t.course.title}
+              art={<PlanetArt visual={t.planet.visual} themeColor={t.planet.themeColor} size={110} />}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                <span className="bar" style={{ flex: 1 }}><i style={{ width: `${Math.max(0, Math.min(100, t.progressPct))}%` }} /></span>
+                <span className="meta">{Math.round(t.progressPct)}%</span>
               </div>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {u.lessons.map((l) => <Step key={l.id} l={l} locked={u.locked} color={u.themeColor ?? '#ffb020'} current={t.currentLessonId === l.id} />)}
-            </div>
-          </section>
-        ))}
-        {t.exam && <ExamCard t={t} />}
+            </Hero>
+            <Infinite t={t} a={cols[0]} />
+            {t.access.locked && t.access.reason === 'PREMIUM_REQUIRED' && (
+              <div className="card notice">
+                <span className="eyebrow">{`Biblioteca ${t.access.requiredPlan ?? t.requiredPlan ?? 'Premium'}`}</span>
+                <p>Este curso{t.course.hasCertificate ? ' tem certificado e' : ''} faz parte do {t.access.requiredPlan ?? t.requiredPlan ?? 'Premium'}. Dá uma olhada na trilha e libere quando quiser.</p>
+                <Link className="btn" href="/estudar/premium">Conhecer o Premium</Link>
+              </div>
+            )}
+            <TrailMap trail={t} />
+          </>
+        )}
       </div>
     </>
   );
 }
 
-function ExamCard({ t }: { t: Trail }) {
-  const e = t.exam!;
-  const locked = e.state === 'LOCKED' && !e.passed;
-  const status = e.passed ? `Aprovado com ${e.bestScorePct}%`
-    : locked ? (e.lockReason === 'PREMIUM_REQUIRED' ? `🔒 ${t.requiredPlan ?? 'Premium'}` : '🔒 Conclua a trilha')
-      : e.questionSource === 'GENERATED' ? 'Em breve'
-        : !e.canAttempt ? (e.nextAttemptAt ? `Nova tentativa em ${fmt.dateTime(e.nextAttemptAt)}` : 'Sem tentativas no momento')
-          : e.bestScorePct != null ? `Sua melhor nota: ${e.bestScorePct}%` : 'Liberada';
-  const open = e.passed || (!locked && e.questionSource !== 'GENERATED');
-  const card = (
-    <Card className={cx('border-purple/40', open && 'transition hover:border-amber/60')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-extrabold">🏆 {e.title}</h2>
-          <p className="text-sm text-muted">{e.questionCount} questões · nota mínima {e.passingScore}%{t.course.hasCertificate ? ' · vale certificado' : ''}</p>
-          <p className={cx('mt-1 text-sm font-bold', e.passed ? 'text-green' : 'text-dim')}>{status}</p>
-        </div>
-        {open && <span className="rounded-2xl bg-amber px-5 py-3 text-sm font-extrabold text-on-amber">{e.passed ? (t.course.hasCertificate ? 'Ver certificado' : 'Ver resultado') : e.canAttempt ? 'Fazer a prova' : 'Ver detalhes'}</span>}
-      </div>
-    </Card>
+/** .infc: o cartão da Prática infinita (desligado até a primeira aula do curso; ainda não existe na web). */
+function Infinite({ t, a }: { t: Trail; a: string }) {
+  const on = t.infinitePractice.unlocked;
+  const text = on ? 'Em breve: questões sem fim, misturando tudo o que você já estudou.' : t.access.locked ? 'Faz parte do Premium, junto com o curso.' : 'Libera depois da sua primeira aula deste curso.';
+  const rec = t.infinitePractice.record;
+  const body = (
+    <>
+      <i><Raw html={nodeIconSvg('inf')} style={{ display: 'contents' }} /></i>
+      <span><b>Prática infinita</b><small>{text}</small></span>
+      {!!rec && <em>Recorde<b>{rec}</b></em>}
+    </>
   );
-  return open ? <Link href={`/estudar/curso/${t.course.id}/prova`}>{card}</Link> : card;
+  return on
+    ? <div className="card infc" style={{ ...vars({ '--a': a }), cursor: 'default' }}>{body}</div>
+    : <button className="card infc" style={vars({ '--a': a })} disabled aria-label={`Prática infinita. ${text}`}>{body}</button>;
 }
 
-function Step({ l, locked, color, current }: { l: TrailLesson; locked: boolean; color: string; current: boolean }) {
-  const off = locked || l.state === 'LOCKED';
-  const t = TYPE[l.type] ?? TYPE.LESSON;
-  const inner = (
-    <Card className={cx('flex items-center gap-3 p-4', off ? 'opacity-50' : 'transition hover:border-amber/50', current && 'border-amber/70')}>
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg" style={{ background: l.state === 'COMPLETED' ? '#45d48333' : `${color}22` }} aria-hidden>
-        {l.state === 'COMPLETED' ? '✓' : off ? '🔒' : t.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{l.title}</span>
-        <span className="block text-xs text-dim">{t.label} · {l.xpReward} XP{l.bestScorePct != null ? ` · melhor ${Math.round(l.bestScorePct)}%` : ''}</span>
-      </span>
-      {current && !off && <span className="text-xs font-extrabold text-amber">CONTINUAR</span>}
-    </Card>
+function TrailMap({ trail }: { trail: Trail }) {
+  const base = themeCols(trail.planet);
+  const orbit = trail.planet.visual?.orbitIcons?.length ? trail.planet.visual.orbitIcons : ['star'];
+  const accents = [base[2], base[3]];
+  const firstId = trail.units[0]?.lessons[0]?.id;
+  let k = 0;
+  let buddyUnit = -1;
+  const units: { u: Trail['units'][number]; nodes: { l: TrailLesson; x: number; st: NodeState }[] }[] = [];
+  for (const [ui, u] of trail.units.entries()) {
+    const nodes: { l: TrailLesson; x: number; st: NodeState }[] = [];
+    for (const l of u.lessons) {
+      const x = OFF[k++ % OFF.length];
+      const st: NodeState = l.state === 'COMPLETED' ? 'done' : u.locked || l.state === 'LOCKED' ? 'lock' : trail.currentLessonId === l.id ? 'cur' : 'open';
+      if (st === 'cur') buddyUnit = ui;
+      nodes.push({ l, x, st });
+    }
+    units.push({ u, nodes });
+  }
+  const examX = OFF[k % OFF.length];
+  return (
+    <>
+      {units.map(({ u, nodes }, ui) => {
+        const col = u.themeColor ?? base[0];
+        const buddy = buddyUnit === ui ? nodes.find((n) => n.st === 'cur') : undefined;
+        return (
+          <div key={u.id} style={{ display: 'contents' }}>
+            <div className={cx('unit', u.locked && 'locked')} style={vars({ '--u': col })}>
+              <div><span className="eyebrow">Unidade {u.number}</span><h2>{u.title}</h2></div>
+              {u.locked ? <span className="lk">{(trail.requiredPlan ?? 'Premium').toUpperCase()}</span> : <Raw className="ub" html={orbSvg(orbit[ui % orbit.length], '#fff')} />}
+            </div>
+            <div className="trail">
+              {!buddy && nodes.map((n, j) => (
+                <Raw key={`s${j}`} className="sticker" html={orbSvg(orbit[(j + ui) % orbit.length], j % 2 ? accents[1] : accents[0])} aria-hidden
+                  style={{ [n.x <= 0 ? 'right' : 'left']: '4%', top: 20 + j * 120, animationDelay: `-${(j * 1.3).toFixed(1)}s` }} />
+              ))}
+              {nodes.map((n) => <Node key={n.l.id} l={n.l} x={n.x} st={n.st} col={col} first={n.l.id === firstId} />)}
+              {buddy && <div className="buddy" style={{ [buddy.x <= 0 ? 'right' : 'left']: 0, top: 34 }}><Astro look={trail.planet.visual?.look} /></div>}
+            </div>
+          </div>
+        );
+      })}
+      {trail.exam && <ExamNode t={trail} x={examX} col={base[0]} />}
+    </>
   );
-  return off ? <div>{inner}</div> : <Link href={`/estudar/aula/${l.id}`}>{inner}</Link>;
+}
+
+const TYPE_LABEL: Record<string, string> = { LESSON: 'Aula', VIDEO: 'Vídeo', PRACTICE: 'Prática', INTERACTIVE: 'Interativo' };
+
+function Node({ l, x, st, col, first }: { l: TrailLesson; x: number; st: NodeState; col: string; first: boolean }) {
+  const off = st === 'lock';
+  const type = TYPE_LABEL[l.type] ?? 'Etapa';
+  const icon = nodeIconSvg(st === 'done' ? 'check' : off ? 'lock' : lessonIcon(l));
+  const label = `${l.title.toLowerCase().startsWith(type.toLowerCase()) ? '' : `${type}: `}${l.title}${st === 'done' ? ' (concluída)' : off ? ' (bloqueada)' : ''}`;
+  return (
+    <div className={cx('node', st)} style={{ transform: `translateX(${x}px)`, ...vars({ '--n': col }) }}>
+      {st === 'cur' && <span className="start">{first ? 'COMEÇAR' : 'CONTINUAR'}</span>}
+      {off ? <button className="nb" disabled aria-label={label} dangerouslySetInnerHTML={{ __html: icon }} /> : <Raw className="nb" aria-label={label} html={icon} href={`/estudar/aula/${l.id}`} />}
+      <span className="lbl">{l.title}</span>
+    </div>
+  );
+}
+
+/** A prova final: o último nó da trilha, com o troféu. */
+function ExamNode({ t, x, col }: { t: Trail; x: number; col: string }) {
+  const e = t.exam!;
+  const locked = e.state === 'LOCKED' && !e.passed;
+  const soon = e.questionSource === 'GENERATED' && !e.passed; // prova gerada no aparelho: ainda sem tela na web
+  const open = !soon && !locked;
+  const st: NodeState = e.passed ? 'done' : locked ? 'lock' : 'open';
+  const status = e.passed ? `Aprovado com ${e.bestScorePct}%`
+    : locked ? (e.lockReason === 'PREMIUM_REQUIRED' ? (t.requiredPlan ?? 'Premium') : 'Conclua a trilha')
+      : soon ? 'Desafio final em breve'
+        : !e.canAttempt ? (e.nextAttemptAt ? `Nova tentativa em ${fmt.dateTime(e.nextAttemptAt)}` : 'Sem tentativas no momento')
+          : e.bestScorePct != null ? `Sua melhor nota: ${e.bestScorePct}%` : `${e.questionCount} questões · nota mínima ${e.passingScore}%`;
+  const icon = nodeIconSvg(e.passed ? 'check' : locked ? 'lock' : 'trophy');
+  return (
+    <div className="trail" style={{ paddingTop: 10 }}>
+      <div className={cx('node', st)} style={{ transform: `translateX(${x}px)`, ...vars({ '--n': col }) }}>
+        {open ? <Raw className="nb" aria-label={`Prova final: ${e.title}`} html={icon} href={`/estudar/curso/${t.course.id}/prova`} /> : <button className="nb" disabled aria-label={`Prova final: ${e.title}`} dangerouslySetInnerHTML={{ __html: icon }} />}
+        <span className="lbl">{e.title}</span>
+        <span className="lbl" style={{ fontSize: 12, color: e.passed ? '#ffdc85' : open ? 'var(--amber)' : 'var(--dim)' }}>{open && !e.passed ? (e.canAttempt ? `Fazer a prova · ${status}` : status) : e.passed && t.course.hasCertificate ? `${status} · vale certificado` : status}</span>
+      </div>
+    </div>
+  );
 }

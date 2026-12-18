@@ -53,7 +53,8 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
 ## Consequências
 - Os 4 cursos da Escola do lote atual entram com narração. Os 2 do 1º ano ficam automáticos.
 - **Atividades da Escola (2026-12-17):** todas as atividades `K*` falam a pergunta de cada rodada (automático no 1º ano, botão nos demais) e o retorno de cada toque. A primeira pergunta entra na mesma fala da tela, para uma não cortar a outra.
-- A web não tem narração (só o app). Exceção: no ditado (`KSYL` com `dit`) e nas vogais (`KVOG`) e nas frases e pronomes do Inglês (`PHRASE`, `PRON`), em que ouvir é a própria atividade, o toque fala pela voz do navegador (`apps/web/src/lib/speak.ts`). Sem voz disponível (ou com a narração desligada no app), o ditado mostra a figura.
+- **Atualização 2026-12-18 (layout do protótipo):** a web `/estudar` passou a ter a narração também (voz do navegador em pt-BR, `apps/web/src/lib/narrator.ts`), com o alto-falante âmbar no topo da aula e da prática, as mesmas regras do app (`auto`/`button` e a preferência do aluno).
+- Antes disso, a web não tinha narração (só o app). Exceção: no ditado (`KSYL` com `dit`) e nas vogais (`KVOG`) e nas frases e pronomes do Inglês (`PHRASE`, `PRON`), em que ouvir é a própria atividade, o toque fala pela voz do navegador (`apps/web/src/lib/speak.ts`). Sem voz disponível (ou com a narração desligada no app), o ditado mostra a figura.
 - **`PHRASE` e `PRON` falam sempre em inglês ao toque**, na web e no app, mesmo com a narração desligada ou em curso sem narração: ouvir é a atividade.
 - A voz depende do aparelho: varia entre celulares e, sem voz pt-BR instalada, pode não sair som.
 - **Custo estimado da voz neural** (US$ 16 por milhão de caracteres, uma vez por frase, com cache por hash):

@@ -69,3 +69,6 @@ Object.defineProperty(exports, "badgeColor", { enumerable: true, get: function (
 Object.defineProperty(exports, "badgeLabel", { enumerable: true, get: function () { return tokens_1.badgeLabel; } });
 Object.defineProperty(exports, "planetColor", { enumerable: true, get: function () { return tokens_1.planetColor; } });
 exports.fmt = __importStar(require("./format"));
+__exportStar(require("./art"), exports);
+__exportStar(require("./slide-visual"), exports);
+__exportStar(require("./series"), exports);

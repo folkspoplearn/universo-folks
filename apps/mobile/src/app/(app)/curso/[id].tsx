@@ -1,66 +1,78 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { colors, planetColor } from '@folks/shared';
+import { View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { nodeIconSvg, protoShade, type Trail } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { Card, ErrorBox, Loading, Progress, Screen, Text } from '@/components/ui';
-import { PlanetOrb } from '@/components/planet';
-import { mix } from '@/components/space/color';
+import { ErrorBox, Loading, Screen, Text } from '@/components/ui';
+import { Back, Btn, Eyebrow, GlassCard, Gradient, Hero, P, PlanetArt, Tint, alpha, themeCols } from '@/components/proto';
 import { TrailMap } from '@/components/space/trail-map';
+import { StaticTabBar } from '@/components/tab-bar';
+import { planetName } from '@folks/shared';
 
-/** Trilha do curso como no protótipo: cabeçalho do planeta, unidades e etapas em caminho. */
+/** Trilha do curso (course() do protótipo): cabeçalho do planeta, prática infinita, unidades e etapas em caminho. */
 export default function Curso() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const { api } = useSession();
   const q = useQuery({ queryKey: ['trail', id], queryFn: () => api.learning.trail(id) });
   const t = q.data;
+  const cols = themeCols(t?.planet);
+  const name = t ? planetName(t.planet.name) : '';
+  const back = () => (t ? router.navigate({ pathname: '/planeta/[slug]', params: { slug: t.planet.slug, ...(from ? { from } : {}) } }) : router.back());
   return (
-    <Screen>
-      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar ao planeta"
-        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingLeft: 10, paddingRight: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.cardBorder }}>
-        <Text weight="bold" size={14}>‹  {t ? `Planeta ${t.planet.name}` : 'Voltar'}</Text>
-      </Pressable>
-      {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} onRetry={() => q.refetch()} /> : t && (
-        <>
-          <Hero title={t.course.title} planet={t.planet} progress={t.progressPct} />
-          {t.access.locked && t.access.reason === 'PREMIUM_REQUIRED' && (
-            <Card style={{ marginBottom: 16, gap: 6 }}>
-              <Text weight="black" size={11} tone="amber" style={{ letterSpacing: 1 }}>{(t.access.requiredPlan ?? t.requiredPlan ?? 'Premium').toUpperCase()}</Text>
-              <Text tone="muted">Este curso faz parte do plano {t.access.requiredPlan ?? t.requiredPlan ?? 'Premium'}. Dá uma olhada na trilha e libere quando quiser.</Text>
-            </Card>
-          )}
-          <TrailMap trail={t} />
-        </>
-      )}
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <Screen wrap background={t ? <Tint th={cols[0]} th2={cols[3]} /> : null}>
+        <Back label={t ? `Planeta ${name}` : 'Voltar'} onPress={back} />
+        {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} onRetry={() => q.refetch()} /> : t && (
+          <>
+            <Hero compact a={cols[0]} b={protoShade(cols[1], 0.1)} eyebrow={`Planeta ${name}`} name={t.course.title}
+              art={<PlanetArt visual={t.planet.visual} themeColor={t.planet.themeColor} size={110} />}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.25)', overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(0, Math.min(100, t.progressPct))}%`, height: '100%', borderRadius: 4, backgroundColor: '#fff' }} />
+                </View>
+                <Text weight="bold" size={13} style={{ color: '#fff', opacity: 0.9 }}>{Math.round(t.progressPct)}%</Text>
+              </View>
+            </Hero>
+            <Infinite t={t} a={cols[0]} />
+            {t.access.locked && t.access.reason === 'PREMIUM_REQUIRED' && (
+              <GlassCard style={{ padding: 16, gap: 12 }}>
+                <Eyebrow>{`Biblioteca ${t.access.requiredPlan ?? t.requiredPlan ?? 'Premium'}`}</Eyebrow>
+                <Text style={{ color: P.muted }}>Este curso{t.course.hasCertificate ? ' tem certificado e' : ''} faz parte do {t.access.requiredPlan ?? t.requiredPlan ?? 'Premium'}. Dá uma olhada na trilha e libere quando quiser.</Text>
+                <Btn title="Conhecer o Premium" onPress={() => router.push('/premium')} />
+              </GlassCard>
+            )}
+            <TrailMap trail={t} />
+          </>
+        )}
+      </Screen>
+      <StaticTabBar active={from === 'cursos' ? 'planetas' : 'index'} />
+    </View>
   );
 }
 
-/** Cartão do curso com a cor do planeta (thero/chero do protótipo). */
-function Hero({ title, planet, progress }: { title: string; planet: { name: string; themeColor?: string | null; visual?: import('@folks/shared').PlanetVisual | null }; progress: number }) {
-  const a = planetColor(planet);
-  const b = mix(planet.visual?.colors?.[1] ?? '#1a1240', '#ffffff', 0.1);
+/** .infc: o cartão da Prática infinita (desligado até a primeira aula do curso). */
+function Infinite({ t, a }: { t: Trail; a: string }) {
+  const on = t.infinitePractice.unlocked;
+  const text = on ? 'Em breve: questões sem fim, misturando tudo o que você já estudou.' : t.access.locked ? 'Faz parte do Premium, junto com o curso.' : 'Libera depois da sua primeira aula deste curso.';
+  const rec = t.infinitePractice.record;
   return (
-    <View style={{ marginTop: 14, marginBottom: 20, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: `${a}55`, flexDirection: 'row', alignItems: 'center', padding: 18, gap: 8 }}>
-      <Svg style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={b} stopOpacity="0.95" />
-            <Stop offset="1" stopColor={a} stopOpacity="0.45" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#hero)" />
-      </Svg>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text weight="black" size={11} style={{ color: '#fff', opacity: 0.8, letterSpacing: 1.2 }}>PLANETA {planet.name.toUpperCase()}</Text>
-        <Text weight="black" size={24} style={{ color: '#fff' }}>{title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-          <View style={{ flex: 1 }}><Progress value={progress} height={10} /></View>
-          <Text weight="bold" size={13} style={{ color: '#fff' }}>{progress}%</Text>
-        </View>
+    <View accessible accessibilityLabel={`Prática infinita. ${text}`} style={{ borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, opacity: on ? 1 : 0.55 }}>
+      <Gradient angle={120} stops={[[alpha(a, 0.3), 0], ['#ffffff0a', 1]]} />
+      <View style={{ width: 46, height: 46, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: on ? undefined : 'rgba(255,255,255,0.12)', boxShadow: on ? '0 6px 18px rgba(255,120,80,0.35)' : undefined }}>
+        {on && <Gradient angle={135} stops={[['#ffb020', 0], ['#ff5f8f', 1]]} />}
+        <View><SvgXml xml={nodeIconSvg('inf')} width={28} height={28} /></View>
       </View>
-      <PlanetOrb visual={planet.visual} themeColor={planet.themeColor} size={70} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text weight="black" size={17}>Prática infinita</Text>
+        <Text size={14} style={{ color: P.muted, lineHeight: 19 }}>{text}</Text>
+      </View>
+      {!!rec && (
+        <View style={{ alignItems: 'center' }}>
+          <Text weight="black" size={11} style={{ color: P.muted, letterSpacing: 0.9, textTransform: 'uppercase' }}>Recorde</Text>
+          <Text weight="black" size={22} style={{ color: P.gold }}>{rec}</Text>
+        </View>
+      )}
     </View>
   );
 }

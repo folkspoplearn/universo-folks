@@ -1,12 +1,16 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { colors } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { F } from '@/components/ui';
+import { TAB_TITLES, TabBarView, type TabKey } from '@/components/tab-bar';
 
-const icon = (glyph: string) => function TabIcon({ focused }: { focused: boolean }) {
-  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.6 }}>{glyph}</Text>;
-};
+function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
+  const items = state.routes
+    .filter((r) => (descriptors[r.key].options as { href?: unknown }).href !== null)
+    .map((r) => ({ key: r.key, name: r.name as TabKey, title: descriptors[r.key].options.title ?? TAB_TITLES[r.name as TabKey] }));
+  const cur = state.routes[state.index]?.key;
+  return <TabBarView items={items} active={cur} onPress={(k) => { if (k !== cur) navigateToTab(k); }} />;
+}
 
 /**
  * Abas do protótipo: Início, Cursos, Hangar, Empresa (colaborador) ou Premium (aluno B2C) e Ajustes.
@@ -16,21 +20,13 @@ export default function TabsLayout() {
   const { context } = useSession();
   const inCompany = context?.mode === 'TENANT';
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.amber,
-        tabBarInactiveTintColor: colors.dim,
-        tabBarStyle: { backgroundColor: colors.bgElevated, borderTopColor: colors.cardBorder },
-        tabBarLabelStyle: { fontFamily: F.bold, fontSize: 11 },
-        sceneStyle: { backgroundColor: colors.bg },
-      }}>
-      <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="planetas" options={{ title: 'Cursos', tabBarIcon: icon('🪐') }} />
-      <Tabs.Screen name="hangar" options={{ title: 'Hangar', tabBarIcon: icon('🧑‍🚀') }} />
-      <Tabs.Screen name="empresa" options={{ title: 'Empresa', tabBarIcon: icon('🏢'), href: inCompany ? undefined : null }} />
-      <Tabs.Screen name="premium" options={{ title: 'Premium', tabBarIcon: icon('👑'), href: inCompany ? null : undefined }} />
-      <Tabs.Screen name="ajustes" options={{ title: 'Ajustes', tabBarIcon: icon('⚙️') }} />
+    <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
+      <Tabs.Screen name="index" options={{ title: 'Início' }} />
+      <Tabs.Screen name="planetas" options={{ title: 'Cursos' }} />
+      <Tabs.Screen name="hangar" options={{ title: 'Hangar' }} />
+      <Tabs.Screen name="empresa" options={{ title: 'Empresa', href: inCompany ? undefined : null }} />
+      <Tabs.Screen name="premium" options={{ title: 'Premium', href: inCompany ? null : undefined }} />
+      <Tabs.Screen name="ajustes" options={{ title: 'Ajustes' }} />
     </Tabs>
   );
 }

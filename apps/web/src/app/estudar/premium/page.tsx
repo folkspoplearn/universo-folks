@@ -4,12 +4,22 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage, fmt, maskDocument, type MySubscription, type PublicTier, type PublicTierPrice } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { Button, Card, ErrorBox, Loading, PageTitle, cx } from '@/components/ui';
+import { ErrorBox, Loading } from '@/components/ui';
+import { Astro, Hud, Icon, Raw, SecHead, cx } from '@/components/proto/ui';
+import { nodeIconSvg, type ProtoIcon } from '@folks/shared';
 
 const PER: Record<string, string> = { MONTHLY: 'por mês', QUARTERLY: 'por trimestre', YEARLY: 'por ano', ONE_TIME: 'pagamento único' };
 const CYCLE: Record<string, string> = { MONTHLY: 'Mensal', QUARTERLY: 'Trimestral', YEARLY: 'Anual', ONE_TIME: 'Único' };
 const ACTIVE = ['ACTIVE', 'TRIALING', 'PAST_DUE'];
 const invoiceKey = (id: string) => `folks.checkout.${id}`;
+const LINK = { color: 'var(--dim)', fontWeight: 700, fontSize: 14, textDecoration: 'underline' } as const;
+const BENEFITS: [string, string, string][] = [
+  ['tabPrem', 'Biblioteca com certificado.', 'Comunicação, Liderança, Feedback e mais, com certificado.'],
+  ['tabHome', 'Galáxias completas.', 'Todas as unidades e o desafio final dos cursos das galáxias do seu plano.'],
+  ['inf', 'Prática infinita sem limite.', 'Em todos os cursos, sem esperar o dia seguinte.'],
+  ['tabHangar', 'Hangar completo.', 'As roupas e acessórios exclusivos do astronauta.'],
+  ['gem', 'Sem anúncios.', 'Estude sem interrupção.'],
+];
 
 /**
  * Premium do aluno individual na web: planos por galáxia (menu Planos do MASTER) pagos pelo Asaas
@@ -26,6 +36,7 @@ export default function PremiumPage() {
   const [openTier, setOpenTier] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [doc, setDoc] = useState('');
+  const home = useQuery({ queryKey: ['catalog', 'home'], queryFn: () => api.catalog.home() });
 
   const mine = subs.data ?? [];
   const pending = mine.find((x) => x.provider === 'ASAAS' && x.status === 'PENDING') ?? null;
@@ -51,10 +62,10 @@ export default function PremiumPage() {
   }, [pending?.id]);
 
   if (context && context.mode !== 'B2C') {
-    return <><PageTitle title="Premium" /><Card><p className="text-muted">O Premium é para o aluno individual. Pela empresa, o acesso aos cursos é definido pelo seu administrador.</p></Card></>;
+    return <div className="wrap"><SecHead title="Premium" /><div className="card notice"><p>O Premium é para o aluno individual. Pela empresa, o acesso aos cursos é definido pelo seu administrador.</p></div></div>;
   }
-  if (tiers.isLoading || ent.isLoading || subs.isLoading) return <Loading />;
-  if (tiers.error) return <ErrorBox error={tiers.error} onRetry={() => tiers.refetch()} />;
+  if (tiers.isLoading || ent.isLoading || subs.isLoading) return <div className="wrap"><Loading /></div>;
+  if (tiers.error) return <div className="wrap"><ErrorBox error={tiers.error} onRetry={() => tiers.refetch()} /></div>;
   const list = tiers.data ?? [];
   const e = ent.data;
   const current = e?.plan?.code ?? (e?.premium ? null : list.find((t) => t.isDefault)?.code ?? null);
@@ -105,42 +116,53 @@ export default function PremiumPage() {
     finally { setBusy(null); }
   }
 
+  const gem = (n: string) => (n === 'inf' ? <Raw html={nodeIconSvg('inf')} style={{ display: 'contents' }} /> : <Icon name={n as ProtoIcon} />);
   return (
-    <>
-      <PageTitle title="Folks Premium" subtitle="Tudo que é grátis continua grátis. O Premium abre o resto." />
+    <div className="wrap">
+      <Hud streak={home.data?.progress.streakDays ?? 0} xp={home.data?.progress.totalXp ?? 0} premium={home.data?.premium} />
+      <div className="prem-hero">
+        <Astro mood="celebrate" />
+        <span className="eyebrow" style={{ color: '#ffe08a' }}>Folks Premium</span>
+        <h1 className="big">Explore o universo inteiro</h1>
+        <p style={{ fontWeight: 600, opacity: 0.92 }}>Tudo que é grátis continua grátis. O Premium abre o resto.</p>
+      </div>
+      <div className="card ben">
+        {BENEFITS.map(([n, b, t]) => <div key={b}><i>{gem(n)}</i><span><b>{b}</b> {t}</span></div>)}
+      </div>
 
-      <Card className="mb-4 border-amber/40">
-        <div className="flex items-center gap-3">
-          <span className="text-3xl" aria-hidden>{e?.premium ? '👑' : '🌱'}</span>
-          <div className="flex-1">
-            <div className="text-xs font-bold text-muted">SEU PLANO</div>
-            <div className="text-lg font-black">{currentName}{active ? ` · ${CYCLE[active.plan.interval] ?? ''}` : ''}</div>
-            {active && (
-              <div className="text-sm text-muted">
+      <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'rgba(255,176,32,.35)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ fontSize: 26 }} aria-hidden>{e?.premium ? '👑' : '🌱'}</span>
+          <div style={{ flex: 1 }}>
+            <div className="count" style={{ letterSpacing: '.08em' }}>SEU PLANO</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>{currentName}{active ? ` · ${CYCLE[active.plan.interval] ?? ''}` : ''}</div>
+            {active ? (
+              <div className="sub" style={{ fontSize: 13 }}>
                 {active.cancelAtPeriodEnd ? `Cancelada: vale até ${fmt.date(active.currentPeriodEnd)}` : active.status === 'PAST_DUE' ? 'Pagamento em atraso: pague a fatura para não perder o acesso' : `Renova em ${fmt.date(active.currentPeriodEnd)}`}
               </div>
-            )}
+            ) : e?.premiumUntil ? <div className="sub" style={{ fontSize: 13 }}>Válido até {fmt.date(e.premiumUntil)}</div> : null}
           </div>
           {active && active.provider === 'ASAAS' && !active.cancelAtPeriodEnd && (
-            <button className="text-sm font-bold text-dim underline" disabled={busy === 'cancel'} onClick={() => cancel(active, `Cancelar a assinatura? Você continua com o Premium até ${fmt.date(active.currentPeriodEnd)} e não será cobrado de novo.`)}>Cancelar assinatura</button>
+            <button className="skip" style={LINK} disabled={busy === 'cancel'} onClick={() => cancel(active, `Cancelar a assinatura? Você continua com o Premium até ${fmt.date(active.currentPeriodEnd)} e não será cobrado de novo.`)}>Cancelar assinatura</button>
           )}
         </div>
-      </Card>
+      </div>
 
       {pending && (
-        <Card className="mb-4 border-amber/60 bg-amber/5">
-          <div className="text-base font-black">⏳ Pagamento pendente · {pending.plan.name}</div>
-          <p className="mt-1 text-sm text-muted">{fmt.money(pending.plan.priceCents, pending.plan.currency)} {PER[pending.plan.interval] ?? ''}. Assim que o Asaas confirmar, o plano é liberado sozinho.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            {invoice && <Button onClick={() => window.open(invoice, '_blank', 'noopener')}>Abrir a fatura</Button>}
-            <Button variant="ghost" loading={busy === 'refresh'} onClick={() => checkPaid(pending)}>Já paguei</Button>
-            <button className="text-sm font-bold text-dim" onClick={() => cancel(pending, 'Cancelar esta cobrança?')}>Cancelar</button>
+        <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'rgba(255,176,32,.6)', background: 'rgba(255,176,32,.06)' }}>
+          <b style={{ fontSize: 16 }}>⏳ Pagamento pendente · {pending.plan.name}</b>
+          <p className="sub" style={{ fontSize: 14 }}>{fmt.money(pending.plan.priceCents, pending.plan.currency)} {PER[pending.plan.interval] ?? ''}. Assim que o Asaas confirmar, o plano é liberado sozinho.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {invoice && <button className="btn" onClick={() => window.open(invoice, '_blank', 'noopener')}>Abrir a fatura</button>}
+            <button className="btn glass" disabled={busy === 'refresh'} onClick={() => checkPaid(pending)}>{busy === 'refresh' ? 'Conferindo…' : 'Já paguei'}</button>
+            <button className="skip" style={{ ...LINK, textDecoration: 'none', alignSelf: 'center' }} onClick={() => cancel(pending, 'Cancelar esta cobrança?')}>Cancelar</button>
           </div>
-        </Card>
+        </div>
       )}
-      {msg?.at === 'sub' && <p role="alert" className={cx('mb-4 font-bold', msg.ok ? 'text-green' : 'text-amber')}>{msg.text}</p>}
+      {msg?.at === 'sub' && <p role="alert" style={{ fontWeight: 800, color: msg.ok ? 'var(--green)' : 'var(--amber)' }}>{msg.text}</p>}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <SecHead title="Planos" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: -8 }}>
         {list.map((t) => {
           const isCurrent = t.code === current;
           const prices = t.plans.filter((p) => p.priceCents > 0);
@@ -149,54 +171,52 @@ export default function PremiumPage() {
           const lower = !t.isDefault && !isCurrent && t.sortOrder < currentOrder;
           const action = isCurrent ? null : active && t.sortOrder > currentOrder ? `Mudar para ${t.name}` : `Assinar ${t.name}`;
           return (
-            <Card key={t.code} className={cx('flex flex-col gap-3', isCurrent && 'border-2 border-amber')}>
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black">{t.name}</h2>
-                {isCurrent && <span className="rounded-full bg-amber/15 px-3 py-1 text-xs font-black text-amber">Seu plano</span>}
+            <div key={t.code} className="card" style={{ padding: '16px 14px', display: 'flex', flexDirection: 'column', gap: 10, ...(isCurrent ? { border: '2px solid var(--amber)' } : null) }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h2 style={{ fontSize: 18 }}>{t.name}</h2>
+                {isCurrent && <span className="tag t-prem">Seu plano</span>}
               </div>
-              {t.description && <p className="text-sm text-muted">{t.description}</p>}
-              <div className="flex flex-wrap gap-1.5">
+              {t.description && <p className="sub" style={{ fontSize: 14 }}>{t.description}</p>}
+              <div className="tags">
                 {t.isDefault
-                  ? <span className="rounded-full bg-green/15 px-2.5 py-1 text-xs font-black text-green">Cursos e unidades gratuitos</span>
-                  : t.categories.map((c) => <span key={c.slug} className="rounded-full bg-purple/15 px-2.5 py-1 text-xs font-black text-purple">{c.name}</span>)}
+                  ? <span className="tag t-free">Cursos e unidades gratuitos</span>
+                  : t.categories.map((c) => <span key={c.slug} className="tag" style={{ borderColor: 'rgba(155,123,255,.55)', color: '#c9b9ff' }}>{c.name}</span>)}
               </div>
               {t.isDefault ? (
-                <div className="text-xl font-black text-green">Grátis</div>
+                <div style={{ fontWeight: 800, fontSize: 20, color: 'var(--green)' }}>Grátis</div>
               ) : prices.length ? (
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Ciclo do ${t.name}`}>
+                <div className="plans" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))' }} role="radiogroup" aria-label={`Ciclo do ${t.name}`}>
                   {prices.map((p) => (
-                    <button key={p.id} role="radio" aria-checked={p.id === chosen?.id} onClick={() => setPicked({ ...picked, [t.code]: p.id })}
-                      className={cx('min-w-[100px] flex-1 rounded-2xl border p-3 text-left', p.id === chosen?.id ? 'border-2 border-amber' : 'border-line')}>
-                      <div className="text-lg font-black">{fmt.money(p.priceCents, p.currency)}</div>
-                      <div className="text-xs text-muted">{PER[p.interval] ?? ''}{p.trialDays ? ` · ${p.trialDays} dias grátis` : ''}</div>
+                    <button key={p.id} role="radio" aria-checked={p.id === chosen?.id} onClick={() => setPicked({ ...picked, [t.code]: p.id })} className={cx('card plan', p.id === chosen?.id && 'best')}>
+                      <b>{fmt.money(p.priceCents, p.currency)}</b>
+                      <small>{PER[p.interval] ?? ''}{p.trialDays ? ` · ${p.trialDays} dias grátis` : ''}</small>
                     </button>
                   ))}
                 </div>
               ) : (
-                <div className="font-bold text-dim">Preço em breve</div>
+                <b style={{ color: 'var(--dim)' }}>Preço em breve</b>
               )}
 
               {!t.isDefault && action && prices.length > 0 && (lower ? (
-                <p className="text-sm text-dim">Para mudar para este plano, cancele o atual (ele vale até o fim do período) e assine depois.</p>
+                <p style={{ fontSize: 13, color: 'var(--dim)' }}>Para mudar para este plano, cancele o atual (ele vale até o fim do período) e assine depois.</p>
               ) : openTier === t.code ? (
-                <div className="flex flex-col gap-2">
-                  <label className="text-sm font-bold text-muted" htmlFor={`doc-${t.code}`}>CPF ou CNPJ de quem paga</label>
-                  <input id={`doc-${t.code}`} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={18} value={doc} onChange={(ev) => setDoc(maskDocument(ev.target.value))}
-                    className="rounded-2xl border border-line bg-card-2 px-4 py-3 text-ink" />
-                  <p className="text-xs text-dim">O Asaas exige o documento para emitir a cobrança. Você vai para a fatura do Asaas e escolhe Pix, cartão ou boleto. Depois de pagar, volte aqui.</p>
-                  <Button loading={busy === t.code} onClick={() => checkout(t, chosen!)}>Ir para o pagamento · {fmt.money(chosen!.priceCents, chosen!.currency)}</Button>
-                  <button className="text-sm font-bold text-dim" onClick={() => { setOpenTier(null); setMsg(null); }}>Voltar</button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }} htmlFor={`doc-${t.code}`}>CPF ou CNPJ de quem paga</label>
+                  <input id={`doc-${t.code}`} className="inp" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={18} value={doc} onChange={(ev) => setDoc(maskDocument(ev.target.value))} />
+                  <p className="note" style={{ textAlign: 'left' }}>O Asaas exige o documento para emitir a cobrança. Você vai para a fatura do Asaas e escolhe Pix, cartão ou boleto. Depois de pagar, volte aqui.</p>
+                  <button className="btn" disabled={busy === t.code} onClick={() => checkout(t, chosen!)}>{busy === t.code ? 'Abrindo…' : `Ir para o pagamento · ${fmt.money(chosen!.priceCents, chosen!.currency)}`}</button>
+                  <button className="skip" style={{ ...LINK, textDecoration: 'none', alignSelf: 'center' }} onClick={() => { setOpenTier(null); setMsg(null); }}>Voltar</button>
                 </div>
               ) : (
-                <Button disabled={!!pending} onClick={() => { setMsg(null); setOpenTier(t.code); }}>{action}</Button>
+                <button className="btn" disabled={!!pending} onClick={() => { setMsg(null); setOpenTier(t.code); }}>{action}</button>
               ))}
-              {pending && !isCurrent && !t.isDefault && openTier !== t.code && prices.length > 0 && !lower && <p className="text-xs text-dim">Há um pagamento pendente. Pague ou cancele antes de escolher outro plano.</p>}
-              {msg?.at === t.code && <p role="alert" className="text-sm font-bold text-amber">{msg.text}</p>}
-            </Card>
+              {pending && !isCurrent && !t.isDefault && openTier !== t.code && prices.length > 0 && !lower && <p className="note" style={{ textAlign: 'left' }}>Há um pagamento pendente. Pague ou cancele antes de escolher outro plano.</p>}
+              {msg?.at === t.code && <p role="alert" style={{ fontSize: 14, fontWeight: 800, color: 'var(--amber)' }}>{msg.text}</p>}
+            </div>
           );
         })}
       </div>
-      <p className="mt-6 text-center text-xs text-dim">Pagamento seguro pelo Asaas. Pix e cartão liberam em minutos; boleto, em até 3 dias úteis. O cartão renova sozinho; Pix e boleto geram uma fatura nova a cada ciclo. Cancele quando quiser.</p>
-    </>
+      <p className="note">Pagamento seguro pelo Asaas. Pix e cartão liberam em minutos; boleto, em até 3 dias úteis. O cartão renova sozinho; Pix e boleto geram uma fatura nova a cada ciclo. Cancele quando quiser.</p>
+    </div>
   );
 }

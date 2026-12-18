@@ -3,11 +3,10 @@ import type { ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useStill } from '@/lib/motion';
 import { SvgXml } from 'react-native-svg';
-import type { AstronautOutfit } from '@folks/shared';
+import { astroSvg, type AstronautOutfit, type AstroLook, type AstroMood } from '@folks/shared';
 import { useMyOutfit } from '@/lib/outfit';
-import { astroSvg, type AstroLook } from './astro-art';
 
-export type AstroMood = 'idle' | 'wave' | 'celebrate';
+export type { AstroMood };
 
 /**
  * Astronauta da Folks (desenho do protótipo). `look` vem do visual do planeta (cabeça, pose, objeto),

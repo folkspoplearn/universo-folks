@@ -31,3 +31,12 @@ export const refreshStore = {
     globalThis.sessionStorage?.removeItem(KEY);
   },
 };
+
+/** Marcas simples do aparelho (ex.: boas-vindas já vistas). Chave só com letras, números, ponto e traço. */
+export const flagStore = {
+  get: async (key: string) => (web ? webStore()?.getItem(key) ?? null : SecureStore.getItemAsync(key)),
+  set: async (key: string) => (web ? webStore()?.setItem(key, '1') : SecureStore.setItemAsync(key, '1')),
+};
+
+/** Boas-vindas já vistas por esta pessoa neste aparelho. */
+export const welcomeKey = (userId: string) => `folks.welcomed.${userId.replace(/[^A-Za-z0-9._-]/g, '')}`;

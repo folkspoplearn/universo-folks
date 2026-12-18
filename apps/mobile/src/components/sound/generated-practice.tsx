@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { canGenerate, colors, errorMessage, generateRound, radius, type GeneratedQuestion } from '@folks/shared';
+import { canGenerate, colors, errorMessage, generateRound, radius, type GeneratedQuestion , AstroLook } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { sfx } from '@/lib/sound';
-import { Button, Card, Progress, Text } from '@/components/ui';
-import type { AstroLook } from '@/components/space/astro-art';
+import { Button, Card, Text } from '@/components/ui';
+import { PHead } from '@/components/lesson-ui';
 import { Astronaut } from '@/components/space/astronaut';
 import { Guide } from '@/components/space/guide';
 import { QuestionSound } from './question-sound';
@@ -18,7 +18,7 @@ type Done = { correct: number; total: number; scorePct: number; xpEarned: number
  * graus, progressões) e desafios no microfone (afinar a corda, cantar a nota). Cada rodada é nova.
  * O app corrige e manda só acertos/total para a API (POST /practice-result).
  */
-export function GeneratedPractice({ lessonId, generators, count, look, onFinished, onNext }: { lessonId: string; generators: string[]; count: number; look?: AstroLook | null; onFinished: () => void; onNext?: (lessonId: string) => void }) {
+export function GeneratedPractice({ lessonId, generators, count, look, onFinished, onNext, onExit, header }: { lessonId: string; generators: string[]; count: number; look?: AstroLook | null; onFinished: () => void; onNext?: (lessonId: string) => void; onExit?: () => void; header?: React.ReactNode }) {
   const { api } = useSession();
   const prefs = useQuery({ queryKey: ['me', 'preferences'], queryFn: () => api.me.preferences(), staleTime: 5 * 60_000 });
   const supported = canGenerate(generators);
@@ -77,9 +77,10 @@ export function GeneratedPractice({ lessonId, generators, count, look, onFinishe
   }
 
   return (
-    <View>
-      <Progress value={(i / round.length) * 100} />
-      <Card style={{ marginTop: 16, padding: 20 }}>
+    <View style={{ gap: 20 }}>
+      {onExit && <PHead onExit={onExit} progress={(i / round.length) * 100} />}
+      {header}
+      <Card style={{ padding: 20 }}>
         <Text tone="amber" weight="black" size={11} style={{ letterSpacing: 0.6 }}>{q.type === 'mic' ? 'MICROFONE' : 'TREINO DE OUVIDO'} · {i + 1}/{round.length}</Text>
         <Text weight="black" size={19} style={{ marginTop: 6 }}>{q.prompt}</Text>
         {q.type === 'choice' ? (

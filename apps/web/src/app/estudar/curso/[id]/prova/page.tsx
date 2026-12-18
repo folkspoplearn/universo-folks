@@ -10,7 +10,8 @@ import { CertificateActions } from '@/components/certificate';
 import { QuestionInput, SoundButton } from '@/components/practice-player';
 import { QuestionScene } from '@/components/scene';
 import { QuestionVisual } from '@/components/question-visual';
-import { Button, Card, ErrorBox, Loading, PageTitle, Progress, cx } from '@/components/ui';
+import { Button, Card, ErrorBox, Loading, Progress, cx } from '@/components/ui';
+import { Back } from '@/components/proto/ui';
 
 type Answers = Record<string, Partial<AnswerPayload>>;
 type Running = ExamSession & { startedAt: number };
@@ -40,21 +41,22 @@ export default function ProvaPage() {
     void qc.invalidateQueries({ queryKey: ['certificates'] });
   }, [qc, id]);
 
-  if (trail.isLoading) return <Loading />;
-  if (trail.error) return <ErrorBox error={trail.error} onRetry={() => trail.refetch()} />;
+  const back = <Back href={`/estudar/curso/${id}`}>Voltar à trilha</Back>;
+  if (trail.isLoading) return <div className="wrap">{back}<Loading /></div>;
+  if (trail.error) return <div className="wrap">{back}<ErrorBox error={trail.error} onRetry={() => trail.refetch()} /></div>;
   const t = trail.data!;
-  const back = { href: `/estudar/curso/${id}`, label: 'Voltar à trilha' };
-  if (!t.exam) return <><PageTitle back={back} title="Prova" /><Card>Este curso não tem prova.</Card></>;
+  if (!t.exam) return <div className="wrap">{back}<h1 style={{ fontSize: 28 }}>Prova</h1><Card>Este curso não tem prova.</Card></div>;
   return (
-    <>
-      <PageTitle back={back} title={t.exam.title} subtitle={t.course.title} />
-      <div className="mx-auto max-w-2xl">
+    <div className="wrap">
+      {back}
+      <div><span className="eyebrow">{t.course.title}</span><h1 style={{ fontSize: 28 }}>{t.exam.title}</h1></div>
+      <div className="mx-auto w-full max-w-2xl">
         {result ? <Result r={result} t={t} onRetry={start} busy={busy} />
           : exam ? <Run key={exam.attemptId} exam={exam} onDone={(r) => { setExam(null); setResult(r); refresh(); }} onExpired={(m) => { setExam(null); setErr(m); refresh(); }} />
             : t.exam.passed ? <Passed t={t} /> : <Intro t={t} onStart={start} busy={busy} />}
         {err && <p role="alert" className="mt-4 text-sm font-bold text-red">{err}</p>}
       </div>
-    </>
+    </div>
   );
 }
 

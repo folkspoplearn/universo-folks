@@ -7,7 +7,8 @@ import { useSession } from '@/lib/session';
 import { Astronaut } from '@/components/space/astronaut';
 import { Chip, Field, LinkRow, PasswordField, SwitchRow } from '@/components/fields';
 import { openLegal } from '@/lib/legal';
-import { Button, Card, Screen, Text } from '@/components/ui';
+import { Button, Screen, Text } from '@/components/ui';
+import { Btn, Eyebrow, GlassCard, Hud, P } from '@/components/proto';
 
 /** Ajustes do protótipo: perfil, experiência, empresa, trocar perfil e conta. */
 export default function Ajustes() {
@@ -33,20 +34,20 @@ export default function Ajustes() {
   const lv = progress.data;
 
   return (
-    <Screen>
-      <Text weight="black" size={26}>Ajustes</Text>
-
-      <Card style={{ marginTop: 14, gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Astronaut width={64} />
+    <Screen wrap>
+      <Hud streak={lv?.streakDays ?? 0} xp={lv?.totalXp ?? 0} premium={me.data?.premium} />
+      <Text weight="black" size={28} style={{ letterSpacing: -0.3 }}>Ajustes</Text>
+      <GlassCard style={{ padding: 16, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Astronaut width={70} />
           <View style={{ flex: 1 }}>
-            <Text tone="amber" weight="black" size={12}>{context ? PROFILE_LABEL[profileOf(context)].toUpperCase() : 'PERFIL'}</Text>
-            <Text weight="black" size={18}>{me.data?.displayName || user?.name}</Text>
+            <Eyebrow>{context ? PROFILE_LABEL[profileOf(context)] : 'Perfil'}</Eyebrow>
+            <Text weight="black" size={20}>{me.data?.displayName || user?.name}</Text>
             <Text tone="muted" size={13}>{lv ? `Nível ${lv.level} · Jornada de ${lv.streakDays} ${lv.streakDays === 1 ? 'dia' : 'dias'}` : user?.email}</Text>
           </View>
         </View>
         {me.data && <ProfileForm key={me.data.displayName || me.data.name} initial={me.data.displayName || me.data.name} email={me.data.email} />}
-      </Card>
+      </GlassCard>
 
       <Section title="Experiência">
         {p ? (
@@ -55,11 +56,11 @@ export default function Ajustes() {
             <SwitchRow label="Cronômetro nas perguntas" sub="Responder rápido vale mais XP. Desligado, todo acerto vale 10 XP." value={p.questionTimer} onChange={(v) => savePrefs.mutate({ questionTimer: v })} />
             <SwitchRow label="Narração em voz alta" sub="Nos cursos da Escola, a voz do celular lê as telas e as perguntas. No 1º ano lê sozinha; nos outros, pelo botão 🔊." value={p.narration ?? true} onChange={(v) => savePrefs.mutate({ narration: v })} />
             <SwitchRow label="Reduzir animações" sub="Deixa o astronauta e a tela mais quietos." value={p.reduceAnimations} onChange={(v) => savePrefs.mutate({ reduceAnimations: v })} />
-            <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 4 }}>
-              <Text weight="bold">Meta diária</Text>
-              <Text tone="muted" size={13}>Quanto XP você quer fazer por dia.</Text>
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 2, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' }}>
+              <Text weight="bold" size={15}>Meta diária</Text>
+              <Text size={13} style={{ color: P.dim }}>Quanto XP você quer fazer por dia.</Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 16 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 10, paddingHorizontal: 16, paddingBottom: 14 }}>
               {DAILY_GOALS.map((g) => <Chip key={g} label={`${g} XP`} on={p.dailyGoalXp === g} onPress={() => savePrefs.mutate({ dailyGoalXp: g })} />)}
             </View>
             <SwitchRow label="Lembrete diário" sub="Chega como notificação no celular." value={p.dailyReminder} onChange={(v) => savePrefs.mutate({ dailyReminder: v })} />
@@ -82,7 +83,7 @@ export default function Ajustes() {
             return (
               <Pressable key={`${c.mode}:${c.tenantId ?? ''}`} accessibilityRole="button"
                 onPress={async () => { setErr(null); try { await switchContext(c.mode, c.tenantId); } catch (e) { setErr(errorMessage(e)); } }}>
-                <Card><Text weight="black">{t.title}</Text><Text tone="muted" size={13}>{t.subtitle}</Text></Card>
+                <GlassCard style={{ padding: 14 }}><Text weight="black">{t.title}</Text><Text tone="muted" size={13}>{t.subtitle}</Text></GlassCard>
               </Pressable>
             );
           })}
@@ -106,7 +107,7 @@ export default function Ajustes() {
         <DeleteAccount onDeleted={logout} />
       </Section>
 
-      {err && <Text tone="red" weight="bold" style={{ marginTop: 10 }} accessibilityRole="alert">{err}</Text>}
+      {err && <Text tone="red" weight="bold" accessibilityRole="alert">{err}</Text>}
     </Screen>
   );
 }
@@ -114,8 +115,8 @@ export default function Ajustes() {
 function Section({ title, children, padded }: { title: string; children: React.ReactNode; padded?: boolean }) {
   return (
     <>
-      <Text weight="black" size={19} style={{ marginTop: 22, marginBottom: 10 }}>{title}</Text>
-      <Card style={padded ? { gap: 12 } : { padding: 0, overflow: 'hidden' }}>{children}</Card>
+      <Text weight="black" size={18} style={{ marginBottom: -8 }} accessibilityRole="header">{title}</Text>
+      <GlassCard style={padded ? { padding: 16, gap: 14 } : { paddingVertical: 4, overflow: 'hidden' }}>{padded ? children : <View style={{ marginTop: -1 }}>{children}</View>}</GlassCard>
     </>
   );
 }
@@ -135,7 +136,7 @@ function ProfileForm({ initial, email }: { initial: string; email: string }) {
       <Field label="Como quer ser chamado?" value={name} onChangeText={(v) => { setName(v); setMsg(null); }} maxLength={20} placeholder="Seu nome ou apelido" autoComplete="nickname" />
       <Field label="E-mail da conta" value={email} editable={false} style={{ opacity: 0.6 }} />
       {msg && <Text tone={msg.ok ? 'green' : 'red'} weight="bold">{msg.text}</Text>}
-      <Button title="Salvar perfil" onPress={() => save.mutate()} loading={save.isPending} disabled={!name.trim() || name.trim() === initial} style={{ alignSelf: 'flex-start', paddingVertical: 10 }} />
+      <Btn sm title="Salvar perfil" onPress={() => save.mutate()} loading={save.isPending} disabled={!name.trim() || name.trim() === initial} />
     </View>
   );
 }
@@ -161,9 +162,8 @@ function JoinCompany({ onJoin }: { onJoin: (code: string) => Promise<void> }) {
     <View style={{ gap: 10 }}>
       <Field label="Código da empresa" value={code} onChangeText={(v) => { setCode(v.toUpperCase()); setErr(null); }} autoCapitalize="characters" autoCorrect={false} placeholder="EX.: ORBITA-2026" />
       {err && <Text tone="red" weight="bold" accessibilityRole="alert">{err}</Text>}
-      <Button title="Entrar na empresa" loading={busy} disabled={code.trim().length < 4}
-        onPress={async () => { setBusy(true); try { await onJoin(code); } catch (e) { setErr(errorMessage(e)); setBusy(false); } }}
-        style={{ alignSelf: 'flex-start', paddingVertical: 10 }} />
+      <Btn sm title="Entrar" loading={busy} disabled={code.trim().length < 4}
+        onPress={async () => { setBusy(true); try { await onJoin(code); } catch (e) { setErr(errorMessage(e)); setBusy(false); } }} />
     </View>
   );
 }

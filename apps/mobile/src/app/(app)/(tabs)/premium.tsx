@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { colors, errorMessage, fmt, maskDocument, radius, type MySubscription, type PublicTier, type PublicTierPrice } from '@folks/shared';
+import { colors, errorMessage, fmt, maskDocument, nodeIconSvg, type MySubscription, type ProtoIcon, type PublicTier, type PublicTierPrice } from '@folks/shared';
 import { useSession } from '@/lib/session';
 import { storePurchases } from '@/lib/purchases';
 import { Astronaut } from '@/components/space/astronaut';
-import { Button, Card, ErrorBox, Loading, Screen, Text, s as ui } from '@/components/ui';
+import { SvgXml } from 'react-native-svg';
+import { Eyebrow, GlassCard, Gradient, Hud, Icon, P, SecHead } from '@/components/proto';
+import { Button, ErrorBox, Loading, Screen, Text, s as ui } from '@/components/ui';
 
 const PER: Record<string, string> = { MONTHLY: 'por mês', QUARTERLY: 'por trimestre', YEARLY: 'por ano', ONE_TIME: 'pagamento único' };
 const CYCLE: Record<string, string> = { MONTHLY: 'Mensal', QUARTERLY: 'Trimestral', YEARLY: 'Anual', ONE_TIME: 'Único' };
 
 const BENEFITS: [string, string, string][] = [
-  ['🪐', 'Galáxias completas.', 'Todas as unidades e o desafio final dos cursos das galáxias do seu plano.'],
-  ['🎓', 'Certificados.', 'Comunicação, Liderança, Feedback e mais, com certificado.'],
-  ['♾️', 'Prática infinita sem limite.', 'Em todos os cursos, sem esperar o dia seguinte.'],
-  ['🚫', 'Sem anúncios.', 'Estude sem interrupção.'],
+  ['tabPrem', 'Biblioteca com certificado.', 'Comunicação, Liderança, Feedback e mais, com certificado.'],
+  ['tabHome', 'Galáxias completas.', 'Todas as unidades e o desafio final dos cursos das galáxias do seu plano.'],
+  ['inf', 'Prática infinita sem limite.', 'Em todos os cursos, sem esperar o dia seguinte.'],
+  ['tabHangar', 'Hangar completo.', 'As roupas e acessórios exclusivos do astronauta.'],
+  ['gem', 'Sem anúncios.', 'Estude sem interrupção.'],
 ];
 
 /** Web/PWA paga pelo Asaas (ADR 0018/0019). App das lojas: compra in-app (RevenueCat), exigência da Apple/Google. */
@@ -34,6 +37,7 @@ export default function Premium() {
   const { api, user } = useSession();
   const qc = useQueryClient();
   const tiers = useQuery({ queryKey: ['billing', 'tiers'], queryFn: () => api.billing.tiers() });
+  const home = useQuery({ queryKey: ['catalog', 'home'], queryFn: () => api.catalog.home() });
   const ent = useQuery({ queryKey: ['me', 'entitlements'], queryFn: () => api.me.entitlements() });
   const subs = useQuery({ queryKey: ['billing', 'mine'], queryFn: () => api.billing.mySubscriptions(), enabled: WEB });
   // mensagem perto de onde a pessoa tocou: no card do plano, na assinatura ou embaixo (restaurar compras)
@@ -131,15 +135,28 @@ export default function Premium() {
   }
 
   return (
-    <Screen>
-      <View style={{ alignItems: 'center', paddingTop: 4 }}>
-        <Astronaut mood="celebrate" width={130} />
-        <Text weight="black" size={13} style={{ color: '#ffe08a', letterSpacing: 1, marginTop: 4 }}>FOLKS PREMIUM</Text>
-        <Text weight="black" size={28} style={{ textAlign: 'center' }}>Explore o universo inteiro</Text>
-        <Text weight="semibold" tone="muted" style={{ textAlign: 'center', marginTop: 4 }}>Tudo que é grátis continua grátis. O Premium abre o resto.</Text>
+    <Screen wrap>
+      <Hud streak={home.data?.progress.streakDays ?? 0} xp={home.data?.progress.totalXp ?? 0} premium={home.data?.premium} />
+      <View style={{ borderRadius: 24, overflow: 'hidden', padding: 20, alignItems: 'center', gap: 6 }}>
+        <Gradient angle={140} stops={[['#4a2bd1', 0], ['#b33fa8', 0.55], ['#ff8a3d', 1]]} />
+        <Astronaut mood="celebrate" width={140} />
+        <Eyebrow color="#ffe08a">Folks Premium</Eyebrow>
+        <Text weight="black" size={32} style={{ textAlign: 'center', lineHeight: 37, letterSpacing: -0.3 }}>Explore o universo inteiro</Text>
+        <Text weight="semibold" style={{ textAlign: 'center', opacity: 0.92, lineHeight: 23 }}>Tudo que é grátis continua grátis. O Premium abre o resto.</Text>
       </View>
 
-      <Card style={{ marginTop: 16, gap: 10, borderColor: `${colors.amber}55` }}>
+      <GlassCard style={{ padding: 18, gap: 14 }}>
+        {BENEFITS.map(([ic, b, t]) => (
+          <View key={b} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+              {ic === 'inf' ? <SvgXml xml={nodeIconSvg('inf')} width={22} height={22} /> : <Icon name={ic as ProtoIcon} size={22} />}
+            </View>
+            <Text style={{ flex: 1, color: P.muted, lineHeight: 23 }}><Text weight="black">{b}</Text> {t}</Text>
+          </View>
+        ))}
+      </GlassCard>
+
+      <GlassCard style={{ padding: 16, gap: 10, borderColor: `${colors.amber}55` }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Text size={26}>{e?.premium ? '👑' : '🌱'}</Text>
           <View style={{ flex: 1 }}>
@@ -155,10 +172,10 @@ export default function Premium() {
             <Text tone="dim" weight="bold" size={13} style={{ textDecorationLine: 'underline' }}>Cancelar assinatura</Text>
           </Pressable>
         )}
-      </Card>
+      </GlassCard>
 
       {WEB && pending && (
-        <Card style={{ marginTop: 12, gap: 10, borderColor: `${colors.amber}88`, backgroundColor: `${colors.amber}12` }}>
+        <GlassCard style={{ padding: 16, gap: 10, borderColor: `${colors.amber}88`, backgroundColor: `${colors.amber}12` }}>
           <Text weight="black" size={16}>⏳ Pagamento pendente · {pending.plan.name}</Text>
           <Text tone="muted" size={14}>{fmt.money(pending.plan.priceCents, pending.plan.currency)} {PER[pending.plan.interval] ?? ''}. Assim que o Asaas confirmar, o plano é liberado sozinho.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
@@ -166,21 +183,13 @@ export default function Premium() {
             <Button title="Já paguei" variant="ghost" onPress={() => checkPaid(pending)} loading={busy === 'refresh'} style={{ paddingVertical: 10, paddingHorizontal: 16 }} />
             <Pressable onPress={() => cancel(pending, 'Cancelar esta cobrança?')} accessibilityRole="button"><Text tone="dim" weight="bold" size={13}>Cancelar</Text></Pressable>
           </View>
-        </Card>
+        </GlassCard>
       )}
-      {msg?.at === 'sub' && <Text weight="bold" size={14} style={{ marginTop: 10, color: msg.ok ? colors.green : colors.amber }} accessibilityRole="alert">{msg.text}</Text>}
+      {msg?.at === 'sub' && <Text weight="bold" size={14} style={{ color: msg.ok ? colors.green : colors.amber }} accessibilityRole="alert">{msg.text}</Text>}
 
-      <Card style={{ marginTop: 14, gap: 12 }}>
-        {BENEFITS.map(([ic, b, t]) => (
-          <View key={b} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-            <Text size={20}>{ic}</Text>
-            <Text style={{ flex: 1 }} tone="muted"><Text weight="black">{b}</Text> {t}</Text>
-          </View>
-        ))}
-      </Card>
 
-      <Text weight="black" size={19} style={{ marginTop: 22 }}>Planos</Text>
-      <View style={{ gap: 12, marginTop: 10 }}>
+      <SecHead title="Planos" />
+      <View style={{ gap: 12, marginTop: -8 }}>
         {list.map((t) => {
           const isCurrent = t.code === current;
           const prices = t.plans.filter((p) => p.priceCents > 0);
@@ -189,7 +198,7 @@ export default function Premium() {
           const lower = !t.isDefault && !isCurrent && t.sortOrder < currentOrder;
           const action = isCurrent ? null : active && t.sortOrder > currentOrder ? `Mudar para ${t.name}` : `Assinar ${t.name}`;
           return (
-            <Card key={t.code} style={[{ gap: 10 }, isCurrent && { borderColor: colors.amber, borderWidth: 2 }]}>
+            <GlassCard key={t.code} style={[{ paddingVertical: 16, paddingHorizontal: 14, gap: 10 }, isCurrent && { borderColor: colors.amber, borderWidth: 2 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text weight="black" size={18}>{t.name}</Text>
                 {isCurrent && <Pill label="Seu plano" color={colors.amber} />}
@@ -208,9 +217,9 @@ export default function Premium() {
                     const sel = WEB ? p.id === chosen?.id : p === best;
                     return (
                       <Pressable key={p.id} disabled={!WEB} onPress={() => setPicked({ ...picked, [t.code]: p.id })} accessibilityRole={WEB ? 'radio' : undefined} accessibilityState={{ selected: sel }}
-                        style={{ flexGrow: 1, flexBasis: 0, minWidth: 100, padding: 10, borderRadius: radius.md, borderWidth: sel ? 2 : 1, borderColor: sel ? colors.amber : colors.cardBorder }}>
-                        <Text weight="black" size={18}>{fmt.money(p.priceCents, p.currency)}</Text>
-                        <Text tone="muted" size={12}>{PER[p.interval] ?? ''}{p.trialDays ? ` · ${p.trialDays} dias grátis` : ''}</Text>
+                        style={{ flexGrow: 1, flexBasis: 0, minWidth: 100, paddingVertical: 16, paddingHorizontal: 14, borderRadius: 22, borderWidth: sel ? 2 : 1, borderColor: sel ? colors.amber : 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)', gap: 2 }}>
+                        <Text weight="black" size={23}>{fmt.money(p.priceCents, p.currency)}</Text>
+                        <Text tone="muted" size={13}>{PER[p.interval] ?? ''}{p.trialDays ? ` · ${p.trialDays} dias grátis` : ''}</Text>
                       </Pressable>
                     );
                   })}
@@ -238,16 +247,16 @@ export default function Premium() {
               ))}
               {WEB && pending && !isCurrent && !t.isDefault && openTier !== t.code && prices.length > 0 && !lower && <Text tone="dim" size={12}>Há um pagamento pendente. Pague ou cancele antes de escolher outro plano.</Text>}
               {msg?.at === t.code && <Text tone="amber" weight="bold" size={14} accessibilityRole="alert">{msg.text}</Text>}
-            </Card>
+            </GlassCard>
           );
         })}
       </View>
 
       {WEB ? (
-        <Text tone="dim" size={12} style={{ textAlign: 'center', marginTop: 18 }}>Pagamento seguro pelo Asaas. Pix e cartão liberam em minutos; boleto, em até 3 dias úteis. O cartão renova sozinho; Pix e boleto geram uma fatura nova a cada ciclo. Cancele quando quiser.</Text>
+        <Text size={13} style={{ textAlign: 'center', color: P.dim }}>Pagamento seguro pelo Asaas. Pix e cartão liberam em minutos; boleto, em até 3 dias úteis. O cartão renova sozinho; Pix e boleto geram uma fatura nova a cada ciclo. Cancele quando quiser.</Text>
       ) : (
         <>
-          <Pressable onPress={async () => { setMsg(null); try { await storePurchases.restore(user?.id ?? ''); void ent.refetch(); } catch (err) { setMsg({ at: 'restore', text: errorMessage(err) }); } }} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 18, padding: 8 }}>
+          <Pressable onPress={async () => { setMsg(null); try { await storePurchases.restore(user?.id ?? ''); void ent.refetch(); } catch (err) { setMsg({ at: 'restore', text: errorMessage(err) }); } }} accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }}>
             <Text weight="bold" tone="muted" style={{ textDecorationLine: 'underline' }}>Restaurar compras</Text>
           </Pressable>
           {msg?.at === 'restore' && <Text tone="amber" weight="bold" size={14} style={{ textAlign: 'center' }} accessibilityRole="alert">{msg.text}</Text>}

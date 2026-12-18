@@ -15,6 +15,8 @@ function gearD(cx: number, cy: number, r1: number, r2: number, n: number) {
 
 /** Ícones brancos 24×24 dos nós da trilha (aula, vídeo, prática, prova, concluído, bloqueado...). */
 export const NODE_ICONS: Record<string, string> = {
+ cam:'<rect x="3" y="7" width="18" height="13" rx="3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M8 7l1.5-3h5L16 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.6" fill="none" stroke="#fff" stroke-width="2.4"/>',
+ shield:'<path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" fill="#fff"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke="#3949ab" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
  tx:'<path d="M7.5 3.5v6M4.5 6.5h6M13.5 6.5h6M5 14.5l5 5M10 14.5l-5 5M13.5 17h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="16.5" cy="14" r="1.3" fill="#fff"/><circle cx="16.5" cy="20" r="1.3" fill="#fff"/>',
  rev:'<path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M19 4v4h-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
  inf:'<path d="M12 12c-2-2.6-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.4 5.5-4s3.6-4 5.5-4a4 4 0 0 1 0 8c-1.9 0-3.5-1.4-5.5-4z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>',

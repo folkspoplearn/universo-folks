@@ -1,28 +1,24 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { VIDEO_LOAD_ERROR, checkActivityOf, createWatchTracker, errorMessage, type LessonVideo, type VideoProgressResult } from '@folks/shared';
+import { useEffect, useRef, useState } from 'react';
+import { VIDEO_LOAD_ERROR, createWatchTracker, errorMessage, type LessonVideo, type VideoProgressResult } from '@folks/shared';
 import type { VimeoUrl } from '@vimeo/player';
 import { useSession } from '@/lib/session';
-import { Button, Card, Progress } from './ui';
-import { QuickCheck } from './activity';
+import { Bar } from './proto/ui';
 
 /**
  * Etapa de vídeo (Vimeo). O tempo assistido em reprodução contínua vai para a API a cada 10 s;
  * a API aplica o anti-pulo e conclui a etapa ao atingir a % mínima (padrão 90%).
  */
-export function VideoPlayer({ lessonId, courseId, video, check, description }: { lessonId: string; courseId: string; video: LessonVideo; check?: Record<string, unknown> | null; description?: string | null }) {
+export function VideoPlayer({ lessonId, video, description, onCompleted }: { lessonId: string; video: LessonVideo; description?: string | null; onCompleted: (r: VideoProgressResult) => void }) {
   const { api } = useSession();
-  const router = useRouter();
-  const qc = useQueryClient();
   const frame = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(0);
-  const [done, setDone] = useState<VideoProgressResult | null>(null);
+  const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const tracker = useRef(createWatchTracker(video));
-  const quick = useMemo(() => checkActivityOf(check), [check]);
+  const finished = useRef(onCompleted);
+  useEffect(() => { finished.current = onCompleted; });
 
   useEffect(() => {
     if (!frame.current || !video.embedUrl) return;
@@ -40,8 +36,8 @@ export function VideoPlayer({ lessonId, courseId, video, check, description }: {
         if (!ended && finishing) return;
         if (r.completed && alive) {
           completed = true;
-          setDone(r);
-          await qc.invalidateQueries({ queryKey: ['trail', courseId] });
+          setDone(true);
+          finished.current(r);
         }
       } catch (e) { if (alive) setErr(errorMessage(e)); } finally { if (ended) finishing = false; }
     };
@@ -60,27 +56,20 @@ export function VideoPlayer({ lessonId, courseId, video, check, description }: {
       player.on('pause', () => void send());
     });
     return () => { alive = false; void player?.destroy(); };
-  }, [api, courseId, lessonId, qc, video]);
+  }, [api, lessonId, video]);
 
-  if (!video.embedUrl) return <Card><p className="text-muted">O vídeo desta etapa ainda não foi definido.</p></Card>;
+  if (!video.embedUrl) return <div className="card notice"><p>O vídeo desta etapa ainda não foi definido.</p></div>;
   const required = !!video.durationSeconds;
   return (
-    <div className="mx-auto max-w-3xl">
-      {description && <p className="mb-4 text-lg leading-relaxed text-muted">{description}</p>}
-      <div ref={frame} className="overflow-hidden rounded-3xl border border-line bg-black" />
-      <div className="mt-4 flex items-center gap-3">
-        <Progress value={done ? 100 : pct} className="flex-1" />
-        <span className="text-xs font-bold text-dim">{done ? 'Concluído' : `${Math.round(pct)}% assistido`}</span>
+    <>
+      {description && <p className="sub">{description}</p>}
+      <div ref={frame} style={{ overflow: 'hidden', borderRadius: 22, border: '1px solid var(--line)', background: '#000' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Bar value={done ? 100 : pct} style={{ flex: 1 }} />
+        <span className="count">{done ? 'Concluído' : `${Math.round(pct)}% assistido`}</span>
       </div>
-      {!done && required && <p className="mt-2 text-sm text-muted">Assista pelo menos {video.minWatchPct ?? 90}% do vídeo para concluir a etapa. Pular a barra não conta.</p>}
-      {err && <p role="alert" className="mt-3 text-sm font-bold text-red">{err}</p>}
-      {done && quick && <Card className="mt-4"><QuickCheck check={quick} onEnd={() => undefined} /></Card>}
-      {done && (
-        <Card className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div><b>Vídeo concluído!</b>{!done.alreadyCompleted && done.gamification?.xpEarned ? <span className="text-amber"> +{done.gamification.xpEarned} XP</span> : null}</div>
-          <Button onClick={() => router.push(done.next?.lessonId ? `/estudar/aula/${done.next.lessonId}` : `/estudar/curso/${courseId}`)}>{done.next?.lessonId ? 'Próxima etapa' : 'Voltar à trilha'}</Button>
-        </Card>
-      )}
-    </div>
+      {!done && required && <p className="sub" style={{ fontSize: 14 }}>Assista pelo menos {video.minWatchPct ?? 90}% do vídeo para concluir a etapa. Pular a barra não conta.</p>}
+      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 700 }}>{err}</p>}
+    </>
   );
 }

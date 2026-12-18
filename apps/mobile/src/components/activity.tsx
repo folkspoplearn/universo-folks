@@ -38,12 +38,13 @@ export function ActivityPlayer({ activity, onEnd, narrator }: { activity: Activi
 }
 
 /** "Confere rapidinho": pergunta solta da tela ou do vídeo, corrigida na hora e sem nota. */
+/** .vwchk: "Confere rapidinho" (a pergunta de por quê depois da tela). */
 export function QuickCheck({ check, onEnd }: { check: NonNullable<ReturnType<typeof checkActivityOf>>; onEnd: (ok: boolean) => void }) {
   return (
-    <View style={{ gap: 12 }}>
-      <View>
-        <Text tone="amber" weight="black" size={11} style={{ letterSpacing: 0.6 }}>CONFERE RAPIDINHO</Text>
-        {!!check.prompt && <Text weight="black" size={18} style={{ marginTop: 4 }}>{check.prompt}</Text>}
+    <View style={{ gap: 8, borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.15)', paddingTop: 12 }}>
+      <View style={{ gap: 8 }}>
+        <Text weight="black" size={12} style={{ color: '#7fd8ff', letterSpacing: 1.2, textTransform: 'uppercase' }}>Confere rapidinho</Text>
+        {!!check.prompt && <Text weight="black" size={16} style={{ lineHeight: 19 }}>{check.prompt}</Text>}
       </View>
       <ActivityPlayer activity={check.activity} onEnd={onEnd} />
     </View>
@@ -60,7 +61,7 @@ const Again = ({ onPress }: { onPress: () => void }) => <Button variant="ghost" 
 function Option({ text, token, board, card, onPress, color, disabled, faded, center, selected }: { text: string; token?: Token; board?: Board; card?: boolean; onPress: () => void; color?: string; disabled?: boolean; faded?: boolean; center?: boolean; selected?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, borderColor: color ?? colors.cardBorder, backgroundColor: color ? `${color}26` : colors.bgElevated, opacity: faded ? 0.4 : pressed ? 0.8 : 1, ...(card ? { flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 } : {}) })}>
+      style={({ pressed }) => ({ borderRadius: 14, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, borderColor: color === colors.green ? '#45d483' : color === colors.red ? '#ff7a85' : color ?? 'rgba(255,255,255,0.16)', backgroundColor: color === colors.green ? 'rgba(69,212,131,0.18)' : color === colors.red ? 'rgba(255,122,133,0.16)' : color ? `${color}26` : 'rgba(255,255,255,0.05)', opacity: faded ? 0.4 : pressed ? 0.8 : 1, ...(card ? { flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 } : {}) })}>
       {board ? <BoardView b={board} /> : token ? <TokenView t={token} size={76} /> : <Text weight="bold" size={card ? 18 : 15} style={center || card ? { textAlign: 'center' } : undefined}>{text}</Text>}
     </Pressable>
   );

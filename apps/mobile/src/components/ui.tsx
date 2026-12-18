@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type PressableProps, type ScrollViewInstance, type TextProps, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { badgeColor, badgeLabel, colors, errorMessage, radius } from '@folks/shared';
+import { badgeColor, badgeLabel, colors, errorMessage } from '@folks/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { SpaceBackground } from './space/space-background';
 import { RefreshableScroll } from './pull-refresh';
@@ -26,10 +26,10 @@ export function useScrollTop(key: unknown) {
   useEffect(() => { ref?.current?.scrollTo({ y: 0, animated: false }); }, [ref, key]);
 }
 
-export function Screen({ children, scroll = true, padded = true, refresh = true }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; refresh?: boolean }) {
+export function Screen({ children, scroll = true, padded = true, refresh = true, wrap = false, background }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; refresh?: boolean; /** .wrap do protótipo: 20 entre os blocos */ wrap?: boolean; /** camada de fundo extra (ex.: .tint do planeta) */ background?: React.ReactNode }) {
   const qc = useQueryClient();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const inner = <View style={padded ? s.padded : undefined}>{children}</View>;
+  const inner = <View style={[padded ? s.padded : undefined, wrap ? s.wrap : undefined]}>{children}</View>;
   const onRefresh = async () => {
     if (await checkAppUpdate()) return; // versão nova: a página recarrega
     await qc.refetchQueries({ type: 'active' });
@@ -37,7 +37,8 @@ export function Screen({ children, scroll = true, padded = true, refresh = true 
   return (
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <SpaceBackground />
-      {scroll ? <ScrollRef.Provider value={scrollRef}><RefreshableScroll scrollRef={scrollRef} onRefresh={refresh ? onRefresh : undefined} contentContainerStyle={{ paddingBottom: 32 }}>{inner}</RefreshableScroll></ScrollRef.Provider> : inner}
+      {background}
+      {scroll ? <ScrollRef.Provider value={scrollRef}><RefreshableScroll scrollRef={scrollRef} onRefresh={refresh ? onRefresh : undefined} contentContainerStyle={{ paddingBottom: 32, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{inner}</RefreshableScroll></ScrollRef.Provider> : inner}
     </SafeAreaView>
   );
 }
@@ -89,9 +90,10 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  padded: { paddingHorizontal: 16, paddingTop: 12 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cardBorder, padding: 16 },
-  btn: { backgroundColor: colors.amber, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', shadowColor: colors.amberDark, shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  btnGhost: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cardBorder, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center' },
-  input: { backgroundColor: colors.bgElevated, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cardBorder, paddingHorizontal: 16, paddingVertical: 14, color: colors.ink, fontFamily: F.medium, fontSize: 16 },
+  padded: { paddingHorizontal: 16, paddingTop: 14 },
+  wrap: { gap: 20 },
+  card: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', padding: 16 },
+  btn: { backgroundColor: colors.amber, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', shadowColor: colors.amberDark, shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  btnGhost: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 0, shadowOffset: { width: 0, height: 4 } },
+  input: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 16, paddingVertical: 14, color: colors.ink, fontFamily: F.semibold, fontSize: 16 },
 });

@@ -21,14 +21,14 @@ export function useVoice(narrator: Voice['narrator'], step: string, say: string)
   return (text: string) => { if (narrator?.mode) void narrator.say(speakable(text)); };
 }
 
-const TONE: Record<Tone, string> = { g: colors.green, m: colors.amber, b: colors.red };
+/** .vwwhy: o porquê da resposta (verde quando acertou, vermelho quando errou). */
 export function Note({ tone, title, children }: { tone: Tone | 'info'; title?: string; children?: string }) {
-  const c = tone === 'info' ? colors.muted : TONE[tone];
   if (!title && !children) return null;
+  const [bg, fg, border] = tone === 'g' ? ['rgba(69,212,131,0.12)', '#c9f5dc', 'rgba(69,212,131,0.5)'] : tone === 'b' ? ['rgba(255,122,133,0.12)', '#ffd5d9', 'transparent'] : tone === 'm' ? ['rgba(255,176,32,0.12)', '#ffe2a6', 'transparent'] : ['rgba(255,255,255,0.06)', colors.muted, 'transparent'];
   return (
-    <View accessibilityLiveRegion="polite" style={{ borderRadius: radius.md, borderWidth: 1, borderColor: `${c}66`, backgroundColor: `${c}1a`, paddingHorizontal: 14, paddingVertical: 11 }}>
-      {!!title && <Text weight="black" size={14} style={{ color: c }}>{title}</Text>}
-      {!!children && <Text size={14} style={{ lineHeight: 20 }}>{children}</Text>}
+    <View accessibilityLiveRegion="polite" style={{ borderRadius: 12, borderWidth: 1, borderColor: border, backgroundColor: bg, paddingHorizontal: 12, paddingVertical: 10 }}>
+      {!!title && <Text weight="black" size={14} style={{ color: fg, lineHeight: 20 }}>{title}</Text>}
+      {!!children && <Text size={14} style={{ color: fg, lineHeight: 20 }}>{children}</Text>}
     </View>
   );
 }

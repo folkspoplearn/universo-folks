@@ -7,8 +7,7 @@ import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop, SvgXml 
 import { colors, planetColor, type Trail, type TrailLesson, type TrailUnit } from '@folks/shared';
 import { Text } from '@/components/ui';
 import { Astronaut } from './astronaut';
-import { lessonIcon, nodeIconSvg, orbSvg } from './icons';
-import { mix, shade } from './color';
+import { lessonIcon, nodeIconSvg, orbSvg, mix } from '@folks/shared';
 
 /**
  * Trilha no formato do protótipo (course() em universo-folks.html): faixa colorida da unidade,
@@ -40,12 +39,12 @@ export function TrailMap({ trail }: { trail: Trail }) {
         return (
           <View key={u.id}>
             <UnitBanner u={u} col={col} orbit={orbit[ui % orbit.length]} requiredPlan={trail.requiredPlan} />
-            <View style={{ alignItems: 'center', gap: 46, paddingTop: 44, paddingBottom: 10 }}>
+            <View style={{ alignItems: 'center', gap: 50, paddingTop: 44, paddingBottom: 10 }}>
               {!buddy && nodes.map((n, j) => <Sticker key={`s${j}`} icon={orbit[(j + ui) % orbit.length]} color={j % 2 ? accents[1] : accents[0]} side={n.x <= 0 ? 'right' : 'left'} top={30 + j * 128} delay={j * 1300} />)}
               {nodes.map((n) => <TrailNode key={n.l.id} l={n.l} x={n.x} st={n.st} col={col} first={n.l.id === firstId} />)}
               {buddy && (
-                <View pointerEvents="none" style={{ position: 'absolute', top: 40, [buddy.x <= 0 ? 'right' : 'left']: -4 }}>
-                  <Astronaut look={trail.planet.visual?.look} width={104} />
+                <View pointerEvents="none" style={{ position: 'absolute', top: 34, [buddy.x <= 0 ? 'right' : 'left']: 0 }}>
+                  <Astronaut look={trail.planet.visual?.look} width={110} />
                 </View>
               )}
             </View>
@@ -101,7 +100,7 @@ function TrailNode({ l, x, st, col, first }: { l: TrailLesson; x: number; st: No
         {({ pressed }) => <NodeButton icon={st === 'done' ? 'check' : off ? 'lock' : lessonIcon(l)} st={st} col={col} pressed={pressed} />}
       </Pressable>
       <Text weight={st === 'cur' ? 'black' : 'bold'} size={13} numberOfLines={2}
-        style={{ color: st === 'done' ? '#ffdc85' : st === 'cur' ? '#fff' : colors.dim, textAlign: 'center', maxWidth: 170, lineHeight: 16 }}>{label}</Text>
+        style={{ color: st === 'done' ? '#ffdc85' : st === 'cur' ? '#fff' : colors.dim, textAlign: 'center', maxWidth: 160, lineHeight: 16 }}>{label}</Text>
     </View>
   );
 }
@@ -168,7 +167,7 @@ function StartBubble({ text, color }: { text: string; color: string }) {
   return (
     <Animated.View style={[{ position: 'absolute', top: -46, alignItems: 'center', zIndex: 2 }, style]}>
       <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.25, shadowOffset: { width: 0, height: 4 }, shadowRadius: 0, elevation: 4 }}>
-        <Text weight="black" size={14} style={{ color: shade(color), letterSpacing: 0.6 }}>{text}</Text>
+        <Text weight="black" size={14} style={{ color, letterSpacing: 0.6 }}>{text}</Text>
       </View>
       <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff' }} />
     </Animated.View>

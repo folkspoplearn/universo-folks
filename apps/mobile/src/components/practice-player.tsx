@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Pressable, TextInput, View } from 'react-native';
-import { QUESTION_TYPE_LABEL, simulatorActivityOf, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion, type SceneResult } from '@folks/shared';
+import { simulatorActivityOf, colors, errorMessage, isAnswered, micChallengeOf, questionSpeech, radius, soundOf, type AnswerPayload, type Narration, type PublicQuestion, type SceneResult , AstroLook } from '@folks/shared';
 import { useAutoSpeak, useNarrator } from '@/lib/narrator';
-import { NarrationButton } from './sound/narration-button';
 import { useSession } from '@/lib/session';
-import { Button, Card, Progress, Text, s as ui, useScrollTop } from './ui';
+import { Text, s as ui, useScrollTop } from './ui';
+import { Btn, Eyebrow, GlassCard, P } from './proto';
+import { Kpis, NarrBtn, PHead, WinHero } from './lesson-ui';
+import { Guide } from './space/guide';
 import { QuestionVisual } from './question-visual';
 import { QuestionScene, SceneOutcome } from './scene';
 import { ActivityPlayer, SkipLink } from './activity';
-import type { AstroLook } from './space/astro-art';
 import { Astronaut } from './space/astronaut';
 import { QuestionSound } from './sound/question-sound';
 import { MicChallengeView } from './sound/mic-challenge';
@@ -22,16 +24,21 @@ type Item = {
   wrong?: { text: string; group: number; feedback?: string | null }[];
   scene?: SceneResult;
 };
-type Result = { correct: number; total: number; scorePct: number; xpEarned: number; items: Item[] };
+type Result = { correct: number; total: number; scorePct: number; xpEarned: number; items: Item[]; passed?: boolean; passingPct?: number; next?: string | null };
 
-/** Prática do banco: uma questão por vez; a correção é feita no servidor ao final (ADR 0011). */
-export function PracticePlayer({ lessonId, questions, onFinished, look, narration }: { lessonId: string; questions: PublicQuestion[]; onFinished: () => void; look?: AstroLook | null; narration?: Narration | null }) {
+/** Prática do banco (lesson() do protótipo): uma questão por vez; a correção é feita no servidor ao final (ADR 0011). */
+export function PracticePlayer({ lessonId, questions, onFinished, onExit, look, narration, eyebrow = 'Prática' }: {
+  lessonId: string; questions: PublicQuestion[]; onFinished: (nextLessonId?: string | null) => void; onExit: () => void; look?: AstroLook | null; narration?: Narration | null; eyebrow?: string;
+}) {
   const { api } = useSession();
+  const prefs = useQuery({ queryKey: ['me', 'preferences'], queryFn: () => api.me.preferences(), staleTime: 5 * 60_000 });
+  const home = useQuery({ queryKey: ['catalog', 'home'], queryFn: () => api.catalog.home(), staleTime: 60_000 });
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Draft>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [review, setReview] = useState(false);
   const started = useRef(0);
   useEffect(() => { started.current = Date.now(); }, [i]);
 
@@ -43,7 +50,7 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
 
   // narração: a pergunta (say ou enunciado) ao abrir; no fim, o resultado da rodada
   const narrator = useNarrator(narration);
-  const resultText = result ? `Você acertou ${result.correct} de ${result.total}. ${result.scorePct >= 70 ? 'Mandou bem!' : 'Bora revisar e tentar de novo?'}` : '';
+  const resultText = result ? `Você acertou ${result.correct} de ${result.total}. ${result.passed !== false ? 'Mandou bem!' : 'Bora revisar e tentar de novo?'}` : '';
   const speech = result ? resultText : q ? questionSpeech(q) : '';
   useAutoSpeak(narrator, result ? 'resultado' : (q?.id ?? ''), speech);
 
@@ -56,56 +63,92 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
     setErr(null);
     try {
       const r = await api.learning.submitPractice(lessonId, questions.map((x) => ({ questionId: x.id, ...timed[x.id] }) as AnswerPayload));
-      setResult((r.result ?? r) as Result);
+      setResult({ ...((r.result ?? r) as Result), passed: r.passed as boolean | undefined, next: (r.completion as { next?: { lessonId?: string | null } } | null)?.next?.lessonId ?? null });
     } catch (e) { setErr(errorMessage(e)); }
     finally { setBusy(false); }
   }
 
   if (result) {
+    const pass = result.passed !== false;
     const byId = new Map(result.items.map((it) => [it.questionId, it]));
     return (
-      <View style={{ gap: 12 }}>
-        <Card style={{ alignItems: 'center' }}>
-          <Astronaut mood={result.scorePct >= 70 ? 'celebrate' : 'wave'} look={look} width={110} />
-          <Text weight="black" size={22} style={{ marginTop: 4 }}>{result.correct} de {result.total} certas</Text>
-          <Text tone="muted">{result.scorePct >= 70 ? 'Mandou bem!' : 'Bora revisar e tentar de novo?'}  ·  <Text tone="amber" weight="black">+{result.xpEarned} XP</Text></Text>
-          <View style={{ marginTop: 10 }}><NarrationButton narrator={narrator} text={resultText} /></View>
-        </Card>
-        {questions.map((x, k) => {
+      <View style={{ gap: 20 }}>
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          {pass ? <WinHero title="Lição concluída!" xp={result.xpEarned} look={look} /> : (
+            <>
+              <Astronaut mood="wave" look={look} width={190} />
+              <Text weight="black" size={32} style={{ color: P.gold }}>Ainda não</Text>
+            </>
+          )}
+          <Text style={{ color: P.muted, textAlign: 'center' }}>{pass ? 'Próxima etapa da trilha liberada.' : `Precisava acertar ${Math.ceil(((result.passingPct ?? 70) / 100) * result.total)} de ${result.total}. Revise e tente de novo.`}</Text>
+        </View>
+        <Kpis xp={result.xpEarned} accuracy={result.scorePct} streak={home.data?.progress.streakDays} />
+        <View style={{ gap: 12 }}>
+          <Btn title={pass && result.next ? 'Continuar' : 'Voltar à trilha'} onPress={() => onFinished(pass ? result.next : null)} />
+          <Btn kind="glass" title={review ? 'Esconder as respostas' : 'Ver as respostas'} onPress={() => setReview(!review)} />
+        </View>
+        {review && questions.map((x, k) => {
           const it = byId.get(x.id);
           return (
-            <Card key={x.id} style={{ borderColor: it?.correct ? `${colors.green}66` : `${colors.red}66` }}>
-              {x.scene && <Text tone="muted" size={13} style={{ fontStyle: 'italic', marginBottom: 4 }}>“{x.scene.says}”</Text>}
+            <GlassCard key={x.id} style={{ padding: 16, borderColor: it?.correct ? 'rgba(69,212,131,0.5)' : 'rgba(255,92,108,0.5)' }}>
+              {x.scene && <Text size={13} style={{ color: P.muted, fontStyle: 'italic', marginBottom: 4 }}>“{x.scene.says}”</Text>}
               <Text weight="bold" size={14}>{k + 1}. {x.prompt}</Text>
               <QuestionVisual visual={x.visual} />
               <Text weight="bold" size={13} style={{ marginTop: 4, color: it?.correct ? colors.green : colors.red }}>{it?.correct ? 'Certa' : 'Errada'}</Text>
               {!it?.correct && it?.scene?.kind !== 'SERVICE' && <CorrectAnswer q={x} item={it} />}
-              {!!it?.explanation && it.scene?.kind !== 'SERVICE' && <Text tone="muted" size={13} style={{ marginTop: 6 }}>{it.explanation}</Text>}
+              {!!it?.explanation && it.scene?.kind !== 'SERVICE' && <Text size={13} style={{ color: P.muted, marginTop: 6 }}>{it.explanation}</Text>}
               <SceneOutcome scene={x.scene} result={it?.scene} />
-            </Card>
+            </GlassCard>
           );
         })}
-        <Button title="Voltar à trilha" onPress={onFinished} style={{ marginTop: 6 }} />
       </View>
     );
   }
 
+  const timer = prefs.data?.questionTimer !== false;
   return (
-    <View>
-      <Progress value={(i / questions.length) * 100} />
-      <Card style={{ marginTop: 16, padding: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text tone="amber" weight="black" size={11} style={{ letterSpacing: 0.6, flex: 1 }}>{QUESTION_TYPE_LABEL[q.type].toUpperCase()} · {i + 1}/{questions.length}</Text>
-          <NarrationButton narrator={narrator} text={speech} />
-        </View>
-        <QuestionScene scene={q.scene} />
-        <Text weight="black" size={19} style={{ marginTop: 6 }}>{q.prompt}</Text>
-        {!(q.type === 'SIMULATOR' && simulatorActivityOf(q)?.hideVisual) && <QuestionVisual visual={q.visual} />}
-        <QuestionSound key={q.id} spec={soundOf(q.audio)} />
-        <View style={{ marginTop: 18 }}><QuestionInput key={q.id} q={q} a={a} set={set} /></View>
-      </Card>
-      {err && <Text tone="red" weight="bold" style={{ marginTop: 10 }}>{err}</Text>}
-      <Button title={i < questions.length - 1 ? 'Próxima' : 'Ver resultado'} onPress={next} loading={busy} disabled={!isAnswered(q, a)} style={{ marginTop: 18 }} />
+    <View style={{ gap: 20 }}>
+      <PHead onExit={() => { narrator.stop(); onExit(); }} progress={(i / questions.length) * 100} right={<NarrBtn narrator={narrator} text={speech} />} />
+      <View style={{ gap: 8 }}>
+        <Eyebrow>{eyebrow}</Eyebrow>
+        <Text weight="black" size={23} style={{ lineHeight: 29 }} accessibilityRole="header">{q.prompt}</Text>
+      </View>
+      <QuestionScene scene={q.scene} />
+      {!(q.type === 'SIMULATOR' && simulatorActivityOf(q)?.hideVisual) && <QuestionVisual visual={q.visual} />}
+      {!q.scene && <Guide look={look} text={i === 0 ? 'Você consegue!' : LINES[i % LINES.length]} />}
+      <QuestionSound key={`s${q.id}`} spec={soundOf(q.audio)} />
+      {timer && <Timer key={`t${q.id}`} />}
+      <View><QuestionInput key={q.id} q={q} a={a} set={set} /></View>
+      {err && <Text weight="bold" style={{ color: P.red }}>{err}</Text>}
+      <Btn title={i < questions.length - 1 ? 'Continuar' : 'Ver resultado'} onPress={next} loading={busy} disabled={!isAnswered(q, a)} />
+    </View>
+  );
+}
+const LINES = ['Pensa com calma.', 'Bora!', 'Você consegue!', 'Quase lá!'];
+
+/**
+ * .timer: a barra que esvazia. Respondendo em até 10 s, a questão certa vale o bônus de rapidez
+ * (regra da API: 10 XP + 5); depois, só os 10 XP.
+ */
+function Timer() {
+  const FAST = 10_000;
+  const [el, setEl] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const iv = setInterval(() => { const e = Date.now() - t0; setEl(e); if (e >= 2 * FAST) clearInterval(iv); }, 100);
+    return () => clearInterval(iv);
+  }, []);
+  const fast = el < FAST;
+  const left = Math.max(0, 1 - el / (2 * FAST));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel={fast ? 'Responda rápido para ganhar o bônus de XP' : 'Sem bônus de rapidez nesta questão'}>
+      <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+        <View style={{ width: `${left * 100}%`, height: '100%', borderRadius: 5, backgroundColor: fast ? P.green : '#ff9a3d' }} />
+        <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} />
+      </View>
+      <View style={{ minWidth: 78, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: fast ? 'rgba(69,212,131,0.18)' : 'rgba(255,154,61,0.2)' }}>
+        <Text weight="black" size={13} style={{ color: fast ? '#7ff0b0' : '#ffb871' }}>{fast ? '+15 XP' : '+10 XP'}</Text>
+      </View>
     </View>
   );
 }
@@ -113,8 +156,8 @@ export function PracticePlayer({ lessonId, questions, onFinished, look, narratio
 function Chip({ label, on, onPress, disabled, prefix }: { label: string; on?: boolean; onPress: () => void; disabled?: boolean; prefix?: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={onPress} disabled={disabled}
-      style={({ pressed }) => ({ borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, borderColor: on ? colors.amber : colors.cardBorder, backgroundColor: on ? `${colors.amber}26` : colors.bgElevated, opacity: disabled ? 0.35 : pressed ? 0.8 : 1 })}>
-      <Text weight="bold" style={{ color: on ? colors.ink : colors.muted }}>{prefix && <Text tone="amber" weight="black">{prefix} </Text>}{label}</Text>
+      style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 15, borderColor: on ? P.amber : P.line2, backgroundColor: on ? 'rgba(255,176,32,0.15)' : P.glass, boxShadow: `0 ${pressed ? 1 : 3}px 0 rgba(0,0,0,0.35)`, transform: [{ translateY: pressed ? 2 : 0 }], opacity: disabled ? 0.35 : 1 })}>
+      <Text weight="bold" size={16} style={{ color: P.ink }}>{prefix && <Text tone="amber" weight="black">{prefix} </Text>}{label}</Text>
     </Pressable>
   );
 }
@@ -208,7 +251,7 @@ function MicAnswer({ challenge, answer, set }: { challenge: NonNullable<ReturnTy
     return (
       <View style={{ gap: 10, alignItems: 'center' }}>
         <Text weight="black" size={18} style={{ color: answer.correct ? colors.green : colors.red }}>{answer.correct ? 'Afinado! Conseguiu ✓' : 'Não foi dessa vez'}</Text>
-        <Button title="Tentar de novo" variant="ghost" onPress={() => { set({ simulator: undefined }); setRound(round + 1); }} />
+        <Btn kind="glass" title="Tentar de novo" onPress={() => { set({ simulator: undefined }); setRound(round + 1); }} />
       </View>
     );
   }

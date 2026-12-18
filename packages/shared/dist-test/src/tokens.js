@@ -25,7 +25,7 @@ exports.colors = {
     pink: '#ff5fa2',
     gold: '#ffc83d',
     /** texto sobre botão âmbar */
-    onAmber: '#2a1700',
+    onAmber: '#3b2300',
 };
 exports.font = {
     family: 'Plus Jakarta Sans',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Switch, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
-import { colors, radius } from '@folks/shared';
+import { Pressable, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path, SvgXml } from 'react-native-svg';
+import { PROTO_ICONS, colors, radius } from '@folks/shared';
 import { Text, s } from './ui';
 
 /** Campo com rótulo em cima (.fld do protótipo). */
@@ -72,23 +72,26 @@ export function maskBrDate(v: string): string {
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join('/');
 }
 
+/** .switch do protótipo: trilho 48×28 (verde ligado) e bolinha branca. */
+function ProtoSwitch({ on }: { on: boolean }) {
+  return (
+    <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: on ? colors.green : 'rgba(255,255,255,0.15)' }}>
+      <View style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' }} />
+    </View>
+  );
+}
+
 /** Linha de ajuste com chave liga/desliga (.setrow + .switch). */
 export function SwitchRow({ label, sub, value, onChange, disabled }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <View style={rowStyle}>
+    <Pressable onPress={() => onChange(!value)} disabled={disabled} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled: !!disabled }}
+      style={({ pressed }) => [rowStyle, pressed && { opacity: 0.85 }, disabled && { opacity: 0.5 }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="bold">{label}</Text>
-        {sub ? <Text tone="muted" size={13}>{sub}</Text> : null}
+        <Text weight="bold" size={15}>{label}</Text>
+        {sub ? <Text size={13} style={{ color: colors.dim }}>{sub}</Text> : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        accessibilityLabel={label}
-        trackColor={{ false: 'rgba(255,255,255,0.18)', true: colors.green }}
-        thumbColor="#fff"
-      />
-    </View>
+      <ProtoSwitch on={value} />
+    </Pressable>
   );
 }
 
@@ -97,25 +100,16 @@ export function LinkRow({ label, sub, onPress, danger }: { label: string; sub?: 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [rowStyle, pressed && { opacity: 0.7 }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="bold" tone={danger ? 'red' : 'ink'}>{label}</Text>
-        {sub ? <Text tone="muted" size={13}>{sub}</Text> : null}
+        <Text weight="bold" size={15} style={{ color: danger ? '#ff8a96' : colors.ink }}>{label}</Text>
+        {sub ? <Text size={13} style={{ color: colors.dim }}>{sub}</Text> : null}
       </View>
-      <Text tone="dim" size={20}>›</Text>
+      <SvgXml xml={PROTO_ICONS.r} width={18} height={18} color={colors.dim} />
     </Pressable>
   );
 }
 
 /** Opção em pílula (.chip). */
-export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!on }}
-      style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 99, borderWidth: 1.5, borderColor: on ? colors.amber : colors.cardBorder, backgroundColor: on ? `${colors.amber}22` : colors.card }}>
-      <Text weight="black" size={14} style={{ color: on ? colors.amber : colors.ink }}>{label}</Text>
-    </Pressable>
-  );
-}
+export { Chip } from './proto';
 
-const rowStyle: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.cardBorder };
+/** .setrow: separadas por uma linha em cima (a primeira do cartão fica sem, pelo marginTop -1 do cartão). */
+const rowStyle: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' };

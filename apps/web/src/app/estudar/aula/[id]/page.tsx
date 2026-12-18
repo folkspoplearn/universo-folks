@@ -1,83 +1,101 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { activityOf, checkActivityOf, errorMessage, type Slide } from '@folks/shared';
+import { useMemo, useRef, useState } from 'react';
+import { checkActivityOf, type CatalogHome, type VideoProgressResult } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { Button, Card, ErrorBox, Loading, PageTitle, Progress } from '@/components/ui';
-import { ActivityPlayer, QuickCheck } from '@/components/activity';
+import { ErrorBox, Loading } from '@/components/ui';
+import { QuickCheck } from '@/components/activity';
 import { PracticePlayer } from '@/components/practice-player';
+import { SlidesPlayer } from '@/components/slides-player';
 import { VideoPlayer } from '@/components/video-player';
+import { Guide, Tint, themeCols } from '@/components/proto/ui';
+import { PHead, StreakView, WinHero } from '@/components/proto/lesson-ui';
 
+type Stage = 'play' | 'win' | 'streak';
+
+/** Uma etapa da trilha em tela cheia, na cor do planeta: aula em telas, vídeo ou prática. */
 export default function AulaPage() {
   const { id } = useParams<{ id: string }>();
   const { api } = useSession();
-  const q = useQuery({ queryKey: ['lesson', id], queryFn: () => api.learning.lesson(id), staleTime: 0 });
-  if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
-  const l = q.data!;
-  const back = { href: `/estudar/curso/${l.courseId}`, label: 'Voltar à trilha' };
-  if (l.type === 'LESSON' && l.content?.slides?.length) return <><PageTitle back={back} title={l.title} /><SlidesPlayer lessonId={l.id} courseId={l.courseId} slides={l.content.slides} /></>;
-  if (l.type === 'VIDEO' && l.video) return <><PageTitle back={back} title={l.title} /><VideoPlayer lessonId={l.id} courseId={l.courseId} video={l.video} check={l.check} description={l.description} /></>;
-  if (l.type === 'PRACTICE' && l.questions?.length) return <><PageTitle back={back} title={l.title} /><PracticePlayer lessonId={l.id} courseId={l.courseId} questions={l.questions} /></>;
-  return (
-    <>
-      <PageTitle back={back} title={l.title} />
-      <Card><p className="text-muted">{l.type === 'VIDEO' ? 'O vídeo desta etapa ainda não foi definido.' : l.type === 'PRACTICE' ? 'Esta prática é gerada no aparelho e ainda não está disponível.' : 'Este conteúdo interativo ainda não está disponível.'}</p></Card>
-    </>
-  );
-}
-
-/** Aula em telas: o texto aparece em partes (nunca tudo de uma vez), como no protótipo. */
-function SlidesPlayer({ lessonId, courseId, slides }: { lessonId: string; courseId: string; slides: Slide[] }) {
-  const { api } = useSession();
   const router = useRouter();
   const qc = useQueryClient();
-  const [i, setI] = useState(0);
-  const [part, setPart] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const s = slides[i];
-  const parts = s.textParts?.length ? s.textParts : [s.text];
-  const lastPart = part >= parts.length - 1;
-  const lastSlide = i >= slides.length - 1;
-  const activity = useMemo(() => activityOf(s.widget), [s.widget]);
-  const check = useMemo(() => checkActivityOf(s.check), [s.check]);
-  const [did, setDid] = useState({ activity: false, check: false });
-  // a atividade abre depois do texto, e a checagem depois da atividade; as duas precisam terminar (ou ser puladas)
-  const showCheck = lastPart && !!check && (!activity || did.activity);
-  const pending = lastPart && ((!!activity && !did.activity) || (!!check && !did.check));
+  const q = useQuery({ queryKey: ['lesson', id], queryFn: () => api.learning.lesson(id), staleTime: 0 });
+  const [done, setDone] = useState<VideoProgressResult | null>(null);
+  const [stage, setStage] = useState<Stage>('play');
+  const l = q.data;
+  // figurino do astronauta, cor do planeta e da unidade vêm da trilha (já em cache quando se abre a etapa)
+  const trail = useQuery({ queryKey: ['trail', l?.courseId], queryFn: () => api.learning.trail(l!.courseId), enabled: !!l?.courseId });
+  const t = trail.data;
+  const look = t?.planet.visual?.look;
+  const cols = themeCols(t?.planet);
+  const unit = t?.units.find((u) => u.lessons.some((x) => x.id === id));
+  const unitColor = unit?.themeColor ?? cols[0];
+  const check = useMemo(() => checkActivityOf(l?.check), [l?.check]);
+  // a jornada aparece depois da primeira etapa do dia (como no protótipo)
+  const firstToday = useRef((qc.getQueryData<CatalogHome>(['catalog', 'home'])?.progress.todayXp ?? 1) === 0);
+  const home = useQuery({ queryKey: ['catalog', 'home'], queryFn: () => api.catalog.home(), enabled: stage === 'streak' });
 
-  async function next() {
-    if (!lastPart) return setPart(part + 1);
-    if (!lastSlide) { setI(i + 1); setPart(0); setDid({ activity: false, check: false }); window.scrollTo(0, 0); return; }
-    setBusy(true);
-    try {
-      await api.learning.completeLesson(lessonId);
-      await qc.invalidateQueries({ queryKey: ['trail', courseId] });
-      router.push(`/estudar/curso/${courseId}`);
-    } catch (e) { setErr(errorMessage(e)); setBusy(false); }
+  async function refresh() {
+    if (l) await qc.invalidateQueries({ queryKey: ['trail', l.courseId] });
+    await qc.invalidateQueries({ queryKey: ['catalog', 'home'] });
   }
+  async function completed(r: unknown) {
+    await refresh();
+    setDone((r ?? { completed: true }) as VideoProgressResult);
+    setStage('win');
+  }
+  const exit = () => router.push(l ? `/estudar/curso/${l.courseId}` : '/estudar');
+  const goNext = (next?: string | null) => (next ? router.replace(`/estudar/aula/${next}`) : exit());
+  function afterWin(next?: string | null) {
+    if (firstToday.current) { firstToday.current = false; setStage('streak'); return; }
+    goNext(next);
+  }
+  const nextId = done?.next?.lessonId ?? null;
+  const col = { display: 'flex', flexDirection: 'column', gap: 12 } as const;
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <Progress value={((i + (part + 1) / parts.length) / slides.length) * 100} className="mb-6" />
-      <Card className="min-h-72 p-8">
-        <h2 className="text-2xl font-extrabold">{s.heading}</h2>
-        <div className="mt-4 space-y-3 text-lg leading-relaxed">{parts.slice(0, part + 1).map((t, k) => <p key={k}>{t}</p>)}</div>
-        {activity && lastPart && <div className="mt-6"><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></div>}
-        {showCheck && <div className="mt-8 border-t border-line pt-6"><QuickCheck key={i} check={check} onEnd={() => setDid((d) => ({ ...d, check: true }))} /></div>}
-        {s.widget && !activity && lastPart && (
-          <div className="mt-6 rounded-2xl border border-dashed border-line p-4 text-sm text-muted">
-            Atividade interativa desta tela ({s.widget.type}) chega em breve.
-          </div>
+    <>
+      {t && <Tint th={cols[0]} th2={cols[3]} />}
+      <div className="wrap themed">
+        {q.isLoading ? <Loading /> : q.error ? <><PHead onExit={exit} progress={0} /><ErrorBox error={q.error} onRetry={() => q.refetch()} /></> : l && (
+          stage === 'streak' ? (
+            <>
+              <StreakView streak={home.data?.progress.streakDays ?? 1} days={home.data?.progress.last7Days ?? []} />
+              <div style={col}><button className="btn green" onClick={() => goNext(nextId)}>Continuar</button></div>
+            </>
+          ) : stage === 'win' && done ? (
+            <>
+              <div className="center">
+                <WinHero title={l.type === 'VIDEO' ? 'Vídeo concluído!' : 'Aula concluída!'} xp={done.alreadyCompleted ? 0 : done.gamification?.xpEarned ?? 0} look={look} />
+                <p className="sub">{nextId ? 'Agora é praticar para fixar.' : 'Você chegou ao fim desta parte da trilha.'}</p>
+              </div>
+              {l.type === 'VIDEO' && check && <div className="card slide"><QuickCheck check={check} onEnd={() => undefined} /></div>}
+              <div style={col}><button className="btn green" onClick={() => afterWin(nextId)}>Continuar</button></div>
+            </>
+          ) : l.type === 'LESSON' && l.content?.slides?.length ? (
+            <SlidesPlayer lessonId={l.id} slides={l.content.slides} onCompleted={completed} onExit={exit} look={look} narration={l.narration} unitTitle={unit?.title} unitColor={unitColor} />
+          ) : l.type === 'VIDEO' && l.video ? (
+            <>
+              <PHead onExit={exit} progress={0} />
+              <span className="eyebrow">Aula em vídeo · Fastlearning</span>
+              <h1 className="qtitle">{l.video.title ?? l.title}</h1>
+              <VideoPlayer lessonId={l.id} video={l.video} description={l.description} onCompleted={completed} />
+              <Guide mood="wave" look={look}>Vídeo curto e direto ao ponto. Depois, a prática fixa o que você viu.</Guide>
+            </>
+          ) : l.type === 'PRACTICE' && l.questions?.length ? (
+            <PracticePlayer lessonId={l.id} questions={l.questions} look={look} narration={l.narration} eyebrow={t?.infinitePractice.drillLabel || 'Prática'} onExit={exit}
+              onFinished={async (next) => { await refresh(); if (firstToday.current) { firstToday.current = false; setDone({ completed: true, next: { lessonId: next } } as VideoProgressResult); setStage('streak'); } else goNext(next); }} />
+          ) : (
+            <>
+              <PHead onExit={exit} progress={0} />
+              <div className="card notice"><p>{l.type === 'VIDEO' ? 'O vídeo desta etapa ainda não foi definido.' : l.type === 'PRACTICE' ? 'Esta prática é gerada no aparelho e ainda não está disponível.' : 'Este conteúdo ainda não está disponível.'}</p><Link className="btn glass" href={`/estudar/curso/${l.courseId}`}>Voltar à trilha</Link></div>
+            </>
+          )
         )}
-      </Card>
-      {err && <p role="alert" className="mt-3 text-sm font-bold text-red">{err}</p>}
-      <div className="mt-6 flex items-center justify-end gap-5">
-        {pending && <button className="text-sm font-bold text-dim underline" onClick={() => setDid({ activity: true, check: did.activity || !activity })}>Pular atividade</button>}
-        <Button onClick={next} loading={busy} disabled={pending}>{lastPart && lastSlide ? 'Concluir aula' : 'Continuar'}</Button>
       </div>
-    </div>
+    </>
   );
 }

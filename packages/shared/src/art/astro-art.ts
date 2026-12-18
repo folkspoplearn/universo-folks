@@ -1,4 +1,5 @@
 /* eslint-disable */
+// @ts-nocheck: desenho copiado do protótipo sem alterar; a assinatura tipada é a de astroSvg abaixo.
 // Astronauta 2D do protótipo do cliente (universo-folks.html), copiado sem alterar o desenho.
 // Gera o SVG em texto para o SvgXml do react-native-svg. As poses e peças que no protótipo
 // eram feitas por CSS (braço levantado, efeitos escondidos) viram atributos em astroSvg().
@@ -80,7 +81,7 @@ const POSE_ARM_R = { guitar: -100, mic: -100, side: -45, up: -130, down: 0 };
  * @param {{ mood?: 'idle'|'wave'|'celebrate', look?: { head?: string, pose?: string, prop?: string, back?: string, chest?: boolean }, suit?: object }} [o]
  * @returns {string}
  */
-export function astroSvg(o = {}) {
+export function astroSvgRaw(o = {}) {
   const mood = o.mood || 'idle';
   const th = o.look && (o.look.prop || o.look.head || o.look.back) ? o.look : undefined;
   let s = astro(mood, '', th, o.suit);

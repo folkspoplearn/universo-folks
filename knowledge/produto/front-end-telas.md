@@ -53,7 +53,7 @@
 O MASTER vê tudo isso dentro do detalhe de cada empresa (mesmos componentes, `components/company/*`).
 
 ### Colaborador e aluno (`/estudar`)
-Início, cursos, planeta, trilha, **vídeo do Vimeo**, aula em telas e prática com todos os tipos de questão (corrigida no servidor).
+Início, cursos, planeta, trilha, **vídeo do Vimeo**, aula em telas e prática com todos os tipos de questão (corrigida no servidor), Hangar, Premium (ou Empresa), Ajustes e boas-vindas. Desde 2026-12-18 usa o **CSS do protótipo de verdade**: `apps/web/scripts/build-proto-css.mjs` gera `src/app/estudar/proto.css` (tudo prefixado com `.uf`, importado só no layout de `/estudar`), e as telas usam as mesmas classes de `telas/*.html` (`components/proto/`). Em tela de 960 px ou mais, as abas viram a lateral com a logo.
 
 ## App (`apps/mobile`)
 > **PWA (ADR 0018):** enquanto não está nas lojas, o mesmo app roda como PWA na Vercel (`expo export -p web`).
@@ -61,11 +61,17 @@ Início, cursos, planeta, trilha, **vídeo do Vimeo**, aula em telas e prática 
 > - Cartão "Instale o Universo Folks" na tela de entrar e no Início: no Android, botão Instalar; no iPhone, Compartilhar → Adicionar à Tela de Início.
 > - Na web, a sessão fica no `localStorage` e não cai ao fechar o app.
 > - Sem compras nas lojas nem push.
-- **Visual do protótipo (`src/components/space/`):**
-  - **fundo espacial animado** em todas as telas: nebulosas, estrelas em 3 camadas andando em paralaxe, estrelas piscando e cometa; fica parado com "reduzir movimento";
-  - **trilha em caminho**: faixa colorida da unidade (cadeado com o plano quando bloqueada), etapas redondas em zigue-zague com volume, etapa atual maior com anel pulsando e balão "COMEÇAR"/"CONTINUAR", figurinhas do planeta flutuando (`visual.orbitIcons`) e o **astronauta** do tema ao lado (`visual.look`: cabeça, pose, objeto, ex.: placa ✓ no Feedback);
-  - **astronauta guia** com balão nas aulas em telas (falas do protótipo), acenando no vídeo e comemorando ao concluir etapa ou prática.
-  - O desenho do astronauta e os ícones são os SVG do protótipo (`astro-art.js`, `icons.ts`), animados com Reanimated.
+- **Layout do protótipo (kit `universo-folks-layout`, 2026-12-18):** o cliente mandou o layout em HTML + CSS (18 telas com print). O app segue esse kit à risca; a web `/estudar` também. As peças:
+  - `src/components/proto.tsx` (app): topo `.hud` (logo, jornada, XP, Premium ou a marca da empresa), cartões de vidro `.card`, botões `.btn` (âmbar, verde, vidro, pequeno), `.seg`/`.seg3`, `.chip`, `.tag`, `.bar`, `.back`, `.tint` (brilho na cor do planeta), cabeçalho colorido `.thero`/`.chero`, planeta com astronauta `.part`;
+  - `src/components/lesson-ui.tsx` (app): topo da aula `.phead` (X, barra verde, alto-falante âmbar), `.sdots`, `.pdots2`, `.nav2`, vitória `.winhero`, `.kpis` e a jornada (`streak()`);
+  - `src/components/tab-bar.tsx` (app): `nav.tabs` com os ícones coloridos; planeta e trilha mostram a barra com a aba de origem acesa (Início ou Cursos);
+  - no `@folks/shared` (web e app): `PROTO_ICONS`, `planetSvg` (planeta 2D), `protoShade`, `astroSvg` (astronauta), `nodeIconSvg`/`orbSvg`, `slideVisual` (visual das telas da aula: `svg.vis`, `.vcap`, `.vchips`, `.keq`) e as séries da Escola (`SERIES`, `planetSerie`, `planetName`).
+  - **Início:** astronauta com "E aí, Nome, beleza?", jornada e meta do dia, "Continue estudando" (ou "Comece por aqui · grátis"), "Explore os planetas" com Para a vida · Para o trabalho · Para a escola e um planeta por vez (setas, pontinhos, arrastar). Em Para a escola, primeiro a **série** (anos iniciais, finais e médio), tirada do nome do planeta ("· 3º ano", "· 3ª série").
+  - **Aula:** só a parte atual do texto (com pontinhos), o visual da tela, a atividade e o "Confere rapidinho" no lugar do texto; Voltar e Continuar; "Concluir aula" verde. Depois, "Aula concluída!" com o XP subindo e, na primeira etapa do dia, a tela da **jornada** (semana com os dias estudados).
+  - **Prática:** pergunta grande, astronauta, **cronômetro** (barra verde até 10 s = bônus de rapidez da API: 10 XP + 5; depois laranja, 10 XP) e alternativas `.opt`. Resultado com "Lição concluída!", XP, precisão e jornada; "Ver as respostas" mostra a correção.
+  - **Boas-vindas** (`/boas-vindas`, 4 passos: apresentação, nome, meta diária e por onde começar): abre uma vez por pessoa no aparelho, só para quem ainda não estudou nada.
+  - **Prática infinita:** o cartão aparece na trilha como no protótipo, mas ainda não tem tela; desligado até a primeira aula e, depois, avisa "Em breve".
+  - **Fundo espacial animado** em todas as telas (nebulosas, estrelas em paralaxe, cometa; parado com "reduzir movimento"). O protótipo usa three.js (3D); o app usa o desenho 2D do próprio protótipo para os planetas.
 - **Entrada no app:**
   - **Entrar:** e-mail e senha, com o **botão de mostrar/ocultar a senha** (olho). O mesmo campo é usado em todas as senhas do app.
   - **Esqueci minha senha** (`/esqueci-senha`): pede o link por e-mail; a senha nova é criada na web.
