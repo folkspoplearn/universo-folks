@@ -1,0 +1,9 @@
+/* Tokens de design do protótipo (cores, fonte). Os mesmos valores do :root de universo-folks.css */
+:root{
+  color-scheme:dark only;
+  --bg:#03040f; --ink:#f4f2ff; --muted:#aaa7d0; --dim:#7a77a3;
+  --glass:rgba(255,255,255,.05); --glass2:rgba(255,255,255,.1); --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.2);
+  --amber:#ffb020; --amber-d:#c97f00; --green:#45d483; --green-d:#23a35c; --red:#ff5c6c; --red-d:#cc3445;
+  --blue:#3d8bff; --blue-d:#2462c9; --purple:#9b7bff; --pink:#ff5fa2; --gold:#ffc83d;
+  --f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
