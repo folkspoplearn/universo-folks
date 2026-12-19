@@ -54,24 +54,27 @@ O HTML de cada tela é gerado por uma função. Os números de linha abaixo são
 
 | Função | Linha | Tela |
 |---|---|---|
-| `render()` | 15529 | escolhe a tela pelo `V.screen` |
-| `welcome()` | 15472 | boas-vindas |
-| `home()` | 14995 | início |
-| `theme()` | 15018 | planeta |
-| `courses()` | 15032 | busca de cursos |
-| `course()` | 15043 | trilha |
-| `aula()` | 15089 | aula (telas, atividade e "Confere rapidinho") |
-| `vwCheck()` | 15064 | o "Confere rapidinho" |
-| `lesson()` | 15157 | prática |
-| `result()`, `win()`, `streak()` | 15198, 15211, 15213 | fim da prática e da aula |
-| `paywall()`, `hangar()`, `config()` | 15236, 15258, 15270 | Premium, hangar, ajustes |
-| `hud()`, `astro()`, `tint` | 14940, 14868, 14947 | topo, astronauta, cor do planeta |
+| `render()` | 16045 | escolhe a tela pelo `V.screen` |
+| `welcome()` | 15988 | boas-vindas |
+| `home()` | 15511 | início |
+| `theme()` | 15534 | planeta |
+| `courses()` | 15548 | busca de cursos |
+| `course()` | 15559 | trilha |
+| `aula()` | 15605 | aula (telas, atividade e "Confere rapidinho") |
+| `vwCheck()` | 15580 | o "Confere rapidinho" |
+| `lesson()` | 15673 | prática |
+| `result()`, `win()`, `streak()` | 15714, 15727, 15729 | fim da prática e da aula |
+| `paywall()`, `hangar()`, `config()` | 15752, 15774, 15786 | Premium, hangar, ajustes |
+| `hud()`, `astro()`, `tint` | 15456, 15384, 15463 | topo, astronauta, cor do planeta |
+| `narrTela()`, `narrHook()`, `ouvLock()` | 3430, 3435, 3433 | narração da Escola: explicação antes da pergunta e atividade em espera ("Ouça a explicação · Pular") |
+| `kTok` | 3662 | texto ou figura nas atividades (classes `ktxt`, `kt-m`, `kt-s`, `kt-xs`, `kt-xxs` pelo tamanho do texto) |
 | `IC` | 42 | ícones (SVG inline) |
 | `VW` | 446 | todas as atividades das aulas (cada uma tem `view`, `act` e `done`) |
-| `KART` / `KIMG` | 3444 / 3458 | figuras SVG das atividades |
+| `KART` / `KIMG` | 3458 / 3472 | figuras SVG das atividades |
 
 ## Observações
 
 - O CSS é o do protótipo, sem limpeza. Algumas regras servem a telas que o app real não vai ter, como o painel da empresa e o estúdio de ritmo. Vale importar inteiro e enxugar depois.
 - Os HTMLs das telas são fotografias do estado. Botões têm `data-act` e `data-v`, que eram os gatilhos do protótipo; no app real, eles viram os handlers do React.
+- **Escola, 2026-12-18:** a explicação de cada tela é falada antes da pergunta, em todas as séries, e a atividade espera a fala terminar (`.vw.ouvindo` + botão `.ouvchip` "Ouça a explicação · Pular"). Textos das atividades nunca quebram palavra no meio e mudam de tamanho conforme o comprimento (`.knum.ktxt` + `kt-*`). Regras na ADR 0017.
 - Acessibilidade que já existe e vale manter: `aria-label` nos botões de ícone, `role="img"` nas figuras e o botão de narração (`.narrbtn`).

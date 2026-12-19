@@ -61,6 +61,13 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
   - Escola atual: cerca de 57 mil caracteres, menos de US$ 1;
   - catálogo inteiro: cerca de 600 mil caracteres, cerca de US$ 10.
 
+- **Atualização 2026-12-18 (decisão do cliente: explicação antes de responder):**
+  - **Toda a Escola fica `auto`**, não só o 1º ano. O export passa a trazer `narration: "auto"` em todos os cursos da Escola. O padrão do importador para curso da Escola sem `narration` deve passar a ser `auto` em qualquer série.
+  - **Ordem da fala ao abrir uma tela de aula:** primeiro `slideSpeech` (título + a parte do texto que aparece), depois a pergunta da primeira rodada (`questionSpeech`/`say` do widget). Quando a pergunta repete uma frase do texto, a frase não é lida duas vezes. Nas rodadas seguintes, só a pergunta. Nas partes seguintes do texto, só a parte nova.
+  - **Atividade em espera enquanto a explicação toca:** a área do widget fica apagada e sem toque (no protótipo, `.vw.ouvindo`), com um botão "Ouça a explicação · Pular" acima dela. Ela libera quando a fala termina (no app, o `onDone` do `expo-speech`), quando o aluno toca em Pular ou, como garantia, depois de um tempo estimado pelo tamanho do texto. Enquanto o texto ainda está em partes, a atividade também espera. Narração desligada, sem voz pt-BR ou aula já concluída: não há espera.
+  - O balão do astronauta diz "Primeiro, escute a explicação." enquanto a atividade espera.
+  - Referência: protótipo em `design/prototipo/` (funções `narrTela`, `narrHook` e `ouvLock`).
+
 ## Pendências
 - Escolher o provedor da voz neural e criar o gerador com cache por hash, depois do Supabase Storage.
 - Narração nos widgets do 1º ano, quando forem implementados.
