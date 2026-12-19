@@ -8,18 +8,31 @@ export { htmlToText };
  * Visual de uma questão em dados, sem injetar HTML na tela (as duas plataformas desenham igual).
  * Formatos do conteúdo do Claude: SVG; HTML com frase de lacuna (gapln/gapb) ou diálogo (dlgq: dlgctx + dlgb them/me).
  */
-export type QuestionVisual =
+export type QuestionVisual = (
   | { kind: 'svg'; svg: string }
   | { kind: 'board'; board: Board }
   | { kind: 'image'; url: string }
   | { kind: 'gap'; parts: Array<{ text: string } | { blank: true }> }
   | { kind: 'dialog'; context?: string; lines: Array<{ who: 'them' | 'me'; text: string }> }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+) & {
+  /**
+   * Personagem(ns) do elenco fixo que aparece(m) grande(s) na tela da pergunta, com o texto no balão
+   * (layout A do protótipo, 2026-11-24). Chaves: thais, marcos, julia, rafael, ana, pedro, samira, isabel, thiago.
+   */
+  speaker?: string[];
+};
 
 const PROTOTYPE = /class="(?:k(?:vis|qv|grp|gps|robo|addv|mil|seq|cash|price|bars|leg|nest|name|eq|lista)\b)/;
 
-export function parseVisual(v?: { kind: string; svg?: string; html?: string; url?: string } | null): QuestionVisual | null {
+export function parseVisual(v?: { kind: string; svg?: string; html?: string; url?: string; speaker?: unknown } | null): QuestionVisual | null {
   if (!v) return null;
+  const parsed = parseVisualBody(v);
+  const speaker = Array.isArray(v.speaker) ? v.speaker.filter((k): k is string => typeof k === 'string' && k.length > 0) : [];
+  return parsed && speaker.length ? { ...parsed, speaker } : parsed;
+}
+
+function parseVisualBody(v: { kind: string; svg?: string; html?: string; url?: string }): QuestionVisual | null {
   // Escola: o visual vem montado com as classes do protótipo (grade do robô, conta com figuras, cartaz...), às vezes marcado como SVG
   const source = v.svg || v.html || '';
   if (/^\s*<(?!svg\b)/.test(source) && PROTOTYPE.test(source)) { const board = boardOf(source); return board && { kind: 'board', board }; }

@@ -10,6 +10,11 @@ const PROTOTYPE = /class="(?:k(?:vis|qv|grp|gps|robo|addv|mil|seq|cash|price|bar
 function parseVisual(v) {
     if (!v)
         return null;
+    const parsed = parseVisualBody(v);
+    const speaker = Array.isArray(v.speaker) ? v.speaker.filter((k) => typeof k === 'string' && k.length > 0) : [];
+    return parsed && speaker.length ? { ...parsed, speaker } : parsed;
+}
+function parseVisualBody(v) {
     // Escola: o visual vem montado com as classes do protótipo (grade do robô, conta com figuras, cartaz...), às vezes marcado como SVG
     const source = v.svg || v.html || '';
     if (/^\s*<(?!svg\b)/.test(source) && PROTOTYPE.test(source)) {
