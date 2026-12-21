@@ -28,10 +28,10 @@ test('Escola: fala em português marcada como en-US vira a narração da pergunt
   assert.ok(r.issues.some((i) => i.code === 'narration.lang_fixed' && /1 fala/.test(i.message)), 'o relatório avisa a correção');
 });
 
-test('Escola 1º ano: narração automática; outras séries: pelo botão', () => {
+test('Escola: narração automática em qualquer série (a explicação vem antes da resposta)', () => {
   assert.equal(courseOf(ingest({ content: planet('para-a-escola', 1, {}) })).narration, 'auto');
-  assert.equal(courseOf(ingest({ content: planet('para-a-escola', 'm3', {}) })).narration, 'button');
-  assert.equal(courseOf(ingest({ content: planet('para-a-escola', 8, { narr: 'auto' }) })).narration, 'auto', 'narr do arquivo vale');
+  assert.equal(courseOf(ingest({ content: planet('para-a-escola', 'm3', {}) })).narration, 'auto');
+  assert.equal(courseOf(ingest({ content: planet('para-a-escola', 8, { narr: 'button' }) })).narration, 'button', 'narr do arquivo vale');
   assert.equal(ingest({ content: planet('para-a-escola', 8, {}) }).bundle.planets[0].grade, '8');
 });
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { narrationFor, speechParts, type Narration } from '@folks/shared';
+import { narrationFor, speechGuardMs, speechParts, type Narration } from '@folks/shared';
 import { useSession } from './session';
 import { playSound, stopSound } from './sound';
 
@@ -55,4 +55,25 @@ export function useAutoSpeak(n: ReturnType<typeof useNarrator>, key: string, tex
     // fala só quando a tela muda, não a cada render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, key]);
+}
+
+/**
+ * Aula da Escola: fala a explicação da tela e a pergunta, e diz se a atividade ainda espera.
+ * `hold` = há atividade para liberar. Libera quando a fala termina, quando a pessoa pula ou, como garantia,
+ * pelo tempo estimado do texto. Sem narração automática (ou desligada nos Ajustes) não há espera.
+ */
+export function useExplanation(n: ReturnType<typeof useNarrator>, key: string, text: string, hold: boolean) {
+  const { mode, say, stop } = n;
+  const [heard, setHeard] = useState('');
+  useEffect(() => {
+    if (mode !== 'auto' || !text) return;
+    let live = true;
+    const free = () => { if (live) setHeard(key); };
+    const t = setTimeout(() => { void say(text).then(free); }, 350);
+    const guard = setTimeout(free, speechGuardMs(text));
+    return () => { live = false; clearTimeout(t); clearTimeout(guard); };
+    // fala só quando a tela muda, não a cada render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, key]);
+  return { waiting: hold && mode === 'auto' && !!text && heard !== key, skip: () => { setHeard(key); stop(); } };
 }

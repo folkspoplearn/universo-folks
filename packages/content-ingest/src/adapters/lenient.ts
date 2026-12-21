@@ -759,11 +759,11 @@ function adaptPlanet(raw: unknown, path: string, ctx: AdapterCtx, index: number)
   if (category === 'para-a-escola') {
     const fixed = fixSchoolNarration(courses);
     if (fixed) rep.warn(path, 'narration.lang_fixed', `${fixed} fala(s) em português estavam como speakAfterAnswer em en-US; viraram a narração da pergunta (say) em pt-BR`);
-    // 1º ano: a criança ainda não lê, então a narração é automática
+    // toda a Escola: a explicação é falada antes de o aluno responder (decisão do cliente, 2026-12-18)
     for (const c of courses) {
       if (c.narration) continue;
-      c.narration = grade === '1' ? 'auto' : 'button';
-      rep.info(`${path}.courses`, 'narration.default', `Curso "${c.title}": narração ${c.narration === 'auto' ? 'automática (1º ano)' : 'pelo botão de alto-falante'}`);
+      c.narration = 'auto';
+      rep.info(`${path}.courses`, 'narration.default', `Curso "${c.title}": narração automática (padrão da Escola)`);
     }
   }
   return {

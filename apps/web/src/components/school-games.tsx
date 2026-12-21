@@ -7,7 +7,7 @@ import {
   type Cell, type CircuitActivity, type CountActivity, type DayActivity, type DeskActivity, type Dir, type GameNote, type GameState, type MazeActivity, type MazeRun, type MemoryActivity, type PasswordActivity, type PixelActivity, type SchoolGame, type SimActivity, type SpotActivity,
 } from '@folks/shared';
 import { Button, cx } from './ui';
-import { Note, option, RoundHeader, type P } from './activity-ui';
+import { Note, option, RoundHeader, useVoice, type P } from './activity-ui';
 import { BoardView, Drawing, TokenView } from './board';
 
 /** Jogos da Escola. As regras vêm prontas do pacote compartilhado (school-games.ts). */
@@ -26,10 +26,17 @@ export function SchoolGamePlayer({ a, onEnd }: P<SchoolGame>) {
   }
 }
 
-/** Guarda o estado do jogo e avisa, uma vez só, quando ele chega ao fim. */
-function useGame<S extends GameState>(start: () => S, onEnd: (ok: boolean) => void): [S, (n: S) => void] {
+/** Guarda o estado, avisa uma vez só quando o jogo chega ao fim e, na aula narrada, fala a rodada e o retorno (ou `word`). */
+function useGame<S extends GameState>(a: SchoolGame, start: () => S, onEnd: (ok: boolean) => void): [S, (n: S, word?: string) => void] {
   const [s, setS] = useState(start);
-  return [s, (n) => { setS(n); if (n.done && !s.done) onEnd(true); }];
+  const r = 'r' in s && typeof s.r === 'number' ? s.r : 0;
+  const speak = useVoice(String(r), 'rounds' in a ? a.rounds[r].say : a.say ?? '');
+  return [s, (n, word) => {
+    setS(n);
+    const say = n.note && n.note !== s.note ? (n.note.say ?? n.note.text) : word;
+    if (say && n !== s) speak(say);
+    if (n.done && !s.done) onEnd(true);
+  }];
 }
 const Feedback = ({ note, title }: { note: GameNote | null; title?: string }) => note && <Note tone={note.ok ? 'g' : 'b'} title={note.ok ? (title ?? 'Isso!') : 'Ainda não'}>{note.text}</Note>;
 const Ask = ({ children }: { children: string }) => <p className="mt-2 text-lg font-bold">{withoutMarks(children)}</p>;
@@ -37,7 +44,7 @@ const Next = ({ show, onClick }: { show: boolean; onClick: () => void }) => show
 const card = 'border-line bg-bg-2 enabled:hover:border-amber/50';
 
 function Spot({ a, onEnd }: P<SpotActivity>) {
-  const [s, set] = useGame(startSpot, onEnd);
+  const [s, set] = useGame(a, startSpot, onEnd);
   const r = a.rounds[s.r];
   return (
     <div>
@@ -61,7 +68,7 @@ function Spot({ a, onEnd }: P<SpotActivity>) {
 
 const PAD: Dir[] = ['L', 'U', 'D', 'R'];
 function Maze({ a, onEnd }: P<MazeActivity>) {
-  const [s, set] = useGame(() => startMaze(a), onEnd);
+  const [s, set] = useGame(a, () => startMaze(a), onEnd);
   const [run, setRun] = useState<(MazeRun & { i: number }) | null>(null);
   const r = a.rounds[s.r];
   const finish = useRef(set);
@@ -107,7 +114,7 @@ function Maze({ a, onEnd }: P<MazeActivity>) {
 }
 
 function Memory({ a, onEnd }: P<MemoryActivity>) {
-  const [s, set] = useGame(startMemory, onEnd);
+  const [s, set] = useGame(a, startMemory, onEnd);
   return (
     <div>
       <RoundHeader title="Jogo da memória" i={0} n={1} />
@@ -116,7 +123,7 @@ function Memory({ a, onEnd }: P<MemoryActivity>) {
         {a.cards.map((c, k) => {
           const got = s.found.includes(c.p);
           const up = got || s.open.includes(k);
-          return <button key={k} disabled={got} aria-label={up ? c.t.text : `Carta ${k + 1}, virada`} onClick={() => set(turnCard(a, s, k))} className={cx('flex aspect-square items-center justify-center rounded-2xl border-2 text-3xl font-extrabold transition', got ? 'border-green bg-green/15' : up ? 'border-amber bg-amber/10' : 'border-line bg-blue/20 hover:border-amber/50')}>{up ? <TokenView t={c.t} size={64} /> : <span aria-hidden className="text-muted">?</span>}</button>;
+          return <button key={k} disabled={got} aria-label={up ? c.t.text : `Carta ${k + 1}, virada`} onClick={() => set(turnCard(a, s, k), c.say)} className={cx('flex aspect-square items-center justify-center rounded-2xl border-2 text-3xl font-extrabold transition', got ? 'border-green bg-green/15' : up ? 'border-amber bg-amber/10' : 'border-line bg-blue/20 hover:border-amber/50')}>{up ? <TokenView t={c.t} size={64} /> : <span aria-hidden className="text-muted">?</span>}</button>;
         })}
       </div>
       <p className="mt-3 text-center text-sm text-muted">{s.found.length} de {a.pairs} pares</p>
@@ -126,7 +133,7 @@ function Memory({ a, onEnd }: P<MemoryActivity>) {
 }
 
 function Count({ a, onEnd }: P<CountActivity>) {
-  const [s, set] = useGame(startCount, onEnd);
+  const [s, set] = useGame(a, startCount, onEnd);
   const r = a.rounds[s.r];
   const all = allCounted(a, s);
   return (
@@ -136,7 +143,7 @@ function Count({ a, onEnd }: P<CountActivity>) {
       <div className="mx-auto mt-4 flex max-w-md flex-wrap justify-center gap-2">
         {Array.from({ length: r.n }, (_, k) => {
           const at = s.tapped.indexOf(k) + 1;
-          return <button key={k} disabled={at > 0} aria-label={at ? `${r.token.text}, número ${at}` : `${r.token.text} para contar`} onClick={() => set(tapThing(s, k))} className={cx('relative rounded-2xl border-2 p-1.5', at ? 'border-green bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}><TokenView t={r.token} size={62} />{at > 0 && <b aria-hidden className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber text-sm text-[#3b2300]">{at}</b>}</button>;
+          return <button key={k} disabled={at > 0} aria-label={at ? `${r.token.text}, número ${at}` : `${r.token.text} para contar`} onClick={() => { const n = tapThing(s, k); set(n, allCounted(a, n) ? `${n.tapped.length}. Quantos são?` : String(n.tapped.length)); }} className={cx('relative rounded-2xl border-2 p-1.5', at ? 'border-green bg-green/10' : 'border-line bg-bg-2 hover:border-amber/50')}><TokenView t={r.token} size={62} />{at > 0 && <b aria-hidden className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber text-sm text-[#3b2300]">{at}</b>}</button>;
         })}
       </div>
       {all ? (
@@ -151,7 +158,7 @@ function Count({ a, onEnd }: P<CountActivity>) {
 }
 
 function Desk({ a, onEnd }: P<DeskActivity>) {
-  const [s, set] = useGame(startDesk, onEnd);
+  const [s, set] = useGame(a, startDesk, onEnd);
   return (
     <div>
       <RoundHeader title={a.title} i={0} n={1} />
@@ -165,7 +172,7 @@ function Desk({ a, onEnd }: P<DeskActivity>) {
       </div>
       {!s.done && (
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-white/5 p-3 sm:grid-cols-4">
-          {a.files.map((f, k) => !s.placed.includes(k) && <button key={k} aria-pressed={s.sel === k} onClick={() => set(pickFile(s, k))} className={cx(option, 'flex flex-col items-center gap-1 px-1 py-2 text-center text-sm', s.sel === k ? 'border-amber bg-amber/20' : card)}><TokenView t={f.token} size={48} /><span className="max-w-full break-words">{f.name}</span></button>)}
+          {a.files.map((f, k) => !s.placed.includes(k) && <button key={k} aria-pressed={s.sel === k} onClick={() => set(pickFile(s, k), `${f.name}. Agora toque no lugar certo.`)} className={cx(option, 'flex flex-col items-center gap-1 px-1 py-2 text-center text-sm', s.sel === k ? 'border-amber bg-amber/20' : card)}><TokenView t={f.token} size={48} /><span className="max-w-full break-words">{f.name}</span></button>)}
         </div>
       )}
       <Feedback note={s.note} title={s.done ? a.end.title : undefined} />
@@ -174,7 +181,7 @@ function Desk({ a, onEnd }: P<DeskActivity>) {
 }
 
 function Day({ a, onEnd }: P<DayActivity>) {
-  const [s, set] = useGame(() => startDay(a), onEnd);
+  const [s, set] = useGame(a, () => startDay(a), onEnd);
   const full = !s.day.includes(null);
   return (
     <div>
@@ -190,7 +197,7 @@ function Day({ a, onEnd }: P<DayActivity>) {
       </div>
       {!s.done && (
         <>
-          <div className="mt-4 grid grid-cols-4 gap-2">{a.chips.map((c, k) => <button key={k} disabled={full} onClick={() => set(addToDay(s, k))} className={cx(option, card, 'flex justify-center px-1 py-2 disabled:opacity-40')}><TokenView t={c.token} size={50} /></button>)}</div>
+          <div className="mt-4 grid grid-cols-4 gap-2">{a.chips.map((c, k) => <button key={k} disabled={full} onClick={() => set(addToDay(s, k), c.token.text)} className={cx(option, card, 'flex justify-center px-1 py-2 disabled:opacity-40')}><TokenView t={c.token} size={50} /></button>)}</div>
           <Button className="mt-4" disabled={!full} onClick={() => set(checkDay(a, s))}>Ver meu dia</Button>
         </>
       )}
@@ -201,7 +208,7 @@ function Day({ a, onEnd }: P<DayActivity>) {
 
 const LEVEL = ['bg-white/10', 'bg-red', 'bg-amber', 'bg-green', 'bg-green'];
 function Password({ a, onEnd }: P<PasswordActivity>) {
-  const [s, set] = useGame(startPassword, onEnd);
+  const [s, set] = useGame(a, startPassword, onEnd);
   const r = a.rounds[s.r];
   const p = passwordStrength(a, s);
   return (
@@ -215,7 +222,7 @@ function Password({ a, onEnd }: P<PasswordActivity>) {
       <p aria-live="polite" className="mt-1 text-center text-sm font-extrabold">{p.label}</p>
       {!s.hit && (
         <>
-          <div className="mt-3 flex flex-wrap gap-2">{r.chips.map((c, k) => !s.picked.includes(k) && <button key={k} disabled={s.picked.length >= PASSWORD_MAX} onClick={() => set(addPiece(s, k))} className={cx(option, card, 'disabled:opacity-40')}>{c.text}</button>)}</div>
+          <div className="mt-3 flex flex-wrap gap-2">{r.chips.map((c, k) => !s.picked.includes(k) && <button key={k} disabled={s.picked.length >= PASSWORD_MAX} onClick={() => set(addPiece(s, k), c.say)} className={cx(option, card, 'disabled:opacity-40')}>{c.text}</button>)}</div>
           <p className="mt-2 text-xs text-dim">Toque num pedaço da senha para tirar. No máximo {PASSWORD_MAX}.</p>
           <Button className="mt-3" disabled={!s.picked.length} onClick={() => set(checkPassword(a, s))}>Pronto</Button>
         </>
@@ -227,7 +234,7 @@ function Password({ a, onEnd }: P<PasswordActivity>) {
 }
 
 function Pixel({ a, onEnd }: P<PixelActivity>) {
-  const [s, set] = useGame(startPixel, onEnd);
+  const [s, set] = useGame(a, startPixel, onEnd);
   const r = a.rounds[s.r];
   const w = r.code[0].length;
   return (
@@ -255,7 +262,7 @@ function Pixel({ a, onEnd }: P<PixelActivity>) {
 }
 
 function Circuit({ a, onEnd }: P<CircuitActivity>) {
-  const [s, set] = useGame(startCircuit, onEnd);
+  const [s, set] = useGame(a, startCircuit, onEnd);
   return (
     <div>
       <RoundHeader title={a.two ? 'Compare as ligações' : 'Monte o circuito'} i={0} n={1} />
@@ -273,7 +280,7 @@ function Circuit({ a, onEnd }: P<CircuitActivity>) {
 }
 
 function Sim({ a, onEnd }: P<SimActivity>) {
-  const [s, set] = useGame(() => startSim(a), onEnd);
+  const [s, set] = useGame(a, () => startSim(a), onEnd);
   const r = simResult(a, s);
   return (
     <div>

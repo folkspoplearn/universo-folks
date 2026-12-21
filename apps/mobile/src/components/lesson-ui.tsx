@@ -40,6 +40,18 @@ export function NarrBtn({ narrator, text }: { narrator: ReturnType<typeof useNar
   );
 }
 
+/** .ouvchip: aviso acima da atividade em espera; tocar pula a explicação. */
+export function ListenFirst({ onSkip }: { onSkip: () => void }) {
+  return (
+    <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="Ouça a explicação. Pular"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 4, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,210,61,0.35)', backgroundColor: 'rgba(255,210,61,0.1)', opacity: pressed ? 0.8 : 1 })}>
+      <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}><SoundBars on color="#ffd23d" /></View>
+      <Text weight="bold" size={14} style={{ flex: 1, color: '#ffe8a3' }}>Ouça a explicação</Text>
+      <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(255,210,61,0.16)' }}><Text weight="black" size={14} style={{ color: '#ffd23d' }}>Pular</Text></View>
+    </Pressable>
+  );
+}
+
 /** .sdots: um pontinho por tela, o da atual comprido. */
 export function SDots({ n, i }: { n: number; i: number }) {
   if (n < 2) return null;

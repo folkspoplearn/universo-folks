@@ -1,6 +1,6 @@
 /**
  * Narração em voz alta (cursos da Escola): o que falar em cada momento. Fonte única para o app e a web.
- * - "auto": lê sozinho ao abrir cada tela e pergunta (1º ano: a criança ainda não lê)
+ * - "auto": lê sozinho ao abrir cada tela e pergunta (toda a Escola: a explicação vem antes da resposta)
  * - "button": só quando a pessoa toca no alto-falante
  * Retorno de acerto/erro: lido depois da resposta, em qualquer modo, se a narração estiver ligada.
  */
@@ -37,6 +37,28 @@ export function slideSpeech(s: { heading?: string; text?: string; textParts?: st
   if (parts.length === 2 && parts[1].toLowerCase().startsWith(parts[0].toLowerCase())) return parts[1];
   return parts.map((p) => (/[.!?…:]$/.test(p) ? p : `${p}.`)).join(' ');
 }
+
+const bare = (t: string) => withoutMarks(t).toLowerCase().replace(/[.!?…:]+$/, '').trim();
+
+/**
+ * Fala de uma parte da tela de aula: primeiro a explicação (título + parte do texto), depois a pergunta da
+ * atividade. Frase da explicação que a pergunta já repete não é lida duas vezes. Da segunda parte em diante,
+ * só o texto novo. `repeat` = a pessoa tocou no alto-falante: o `say` da tela vale em qualquer parte.
+ */
+export function screenSpeech({ heading, say, parts, part, question, repeat }: {
+  heading?: string; say?: string; parts: string[]; part: number; question?: string; repeat?: boolean;
+}): string {
+  const q = speakable(question);
+  let text = say ? (part === 0 || repeat ? speakable(say) : '') : part === 0 ? slideSpeech({ heading, text: parts[0] ?? '' }) : speakable(parts[part]);
+  if (q) {
+    const asked = bare(q);
+    text = text.replace(/([.!?…])\s+/g, '$1\n').split('\n').filter((f) => { const b = bare(f); return b && !asked.includes(b); }).join(' ');
+  }
+  return [text, q].filter(Boolean).join(' ');
+}
+
+/** Garantia da espera: se o aparelho não avisar que a fala acabou, a atividade libera depois deste tempo. */
+export const speechGuardMs = (text: string): number => Math.min(60_000, 2500 + text.length * 90);
 
 /** Pergunta: `say` ou o enunciado. */
 export function questionSpeech(q: { prompt: string; say?: string }): string {

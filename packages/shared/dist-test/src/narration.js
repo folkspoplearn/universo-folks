@@ -1,9 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.withoutMarks = exports.NARRATION_LANG = void 0;
+exports.speechGuardMs = exports.withoutMarks = exports.NARRATION_LANG = void 0;
 exports.speakable = speakable;
 exports.speechParts = speechParts;
 exports.slideSpeech = slideSpeech;
+exports.screenSpeech = screenSpeech;
 exports.questionSpeech = questionSpeech;
 exports.feedbackSpeech = feedbackSpeech;
 exports.narrationFor = narrationFor;
@@ -40,6 +41,24 @@ function slideSpeech(s) {
         return parts[1];
     return parts.map((p) => (/[.!?…:]$/.test(p) ? p : `${p}.`)).join(' ');
 }
+const bare = (t) => (0, exports.withoutMarks)(t).toLowerCase().replace(/[.!?…:]+$/, '').trim();
+/**
+ * Fala de uma parte da tela de aula: primeiro a explicação (título + parte do texto), depois a pergunta da
+ * atividade. Frase da explicação que a pergunta já repete não é lida duas vezes. Da segunda parte em diante,
+ * só o texto novo. `repeat` = a pessoa tocou no alto-falante: o `say` da tela vale em qualquer parte.
+ */
+function screenSpeech({ heading, say, parts, part, question, repeat }) {
+    const q = speakable(question);
+    let text = say ? (part === 0 || repeat ? speakable(say) : '') : part === 0 ? slideSpeech({ heading, text: parts[0] ?? '' }) : speakable(parts[part]);
+    if (q) {
+        const asked = bare(q);
+        text = text.replace(/([.!?…])\s+/g, '$1\n').split('\n').filter((f) => { const b = bare(f); return b && !asked.includes(b); }).join(' ');
+    }
+    return [text, q].filter(Boolean).join(' ');
+}
+/** Garantia da espera: se o aparelho não avisar que a fala acabou, a atividade libera depois deste tempo. */
+const speechGuardMs = (text) => Math.min(60000, 2500 + text.length * 90);
+exports.speechGuardMs = speechGuardMs;
 /** Pergunta: `say` ou o enunciado. */
 function questionSpeech(q) {
     return speakable(q.say || q.prompt);

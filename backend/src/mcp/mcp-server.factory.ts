@@ -54,7 +54,7 @@ Fluxo recomendado ao receber "crie o planeta X com estes vídeos":
    O MASTER também corrige pelo painel: Conteúdo > planeta > Organizar vídeos.
 
 Cursos da ESCOLA (para-a-escola) — narração em voz alta (voz do aparelho em pt-BR):
- - No curso: narration "auto" (1º ano: lê sozinho cada tela e pergunta) ou "button" (só pelo botão de alto-falante).
+ - No curso: narration "auto" em toda a Escola: a explicação da tela é falada antes de o aluno responder. Por isso, toda tela explica no texto antes de pedir a resposta.
  - Na tela: "say" (o que se lê ao abrir; sem ele, lê título + texto). Na questão: "say" (lido ANTES de responder; sem ele, lê o enunciado). Sempre em português.
  - "speakAfterAnswer" é só para a frase em outro idioma falada DEPOIS da resposta (inglês, lang "en-US"). Nunca use para narrar em português.
 

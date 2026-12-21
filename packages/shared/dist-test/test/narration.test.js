@@ -42,3 +42,21 @@ const narration_1 = require("../src/narration");
     strict_1.default.equal((0, narration_1.pickVoice)([br, en], 'en-US'), en);
     strict_1.default.equal((0, narration_1.pickVoice)([en, v('x', 'pt_BR')], 'pt-BR')?.identifier, 'x');
 });
+(0, node_test_1.test)('tela da aula: a explicação é falada antes da pergunta, sem repetir frase', () => {
+    const s = { heading: 'Letras com som', parts: ['A letra B faz o som de bola.', 'Agora é com você.'] };
+    strict_1.default.equal((0, narration_1.screenSpeech)({ ...s, part: 0 }), 'Letras com som. A letra B faz o som de bola.');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ ...s, part: 1, question: 'Qual começa com B?' }), 'Agora é com você. Qual começa com B?', 'da segunda parte em diante, só o texto novo');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ heading: 'Conte', parts: ['Os números crescem. Toque no maior número.'], part: 0, question: 'Toque no maior número!' }), 'Conte. Os números crescem. Toque no maior número!');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ heading: 'Conte', parts: ['Toque em cada figura.'], part: 0, question: 'Quantos são 3.000?' }), 'Conte. Toque em cada figura. Quantos são 3.000?');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ heading: 'Cores', parts: ['Vermelho é [[red]].'], part: 0, question: 'Toque no [[red]].' }), 'Cores. Vermelho é [[red]]. Toque no [[red]].', 'o inglês continua marcado para a voz certa');
+});
+(0, node_test_1.test)('tela com say: lido ao abrir; nas partes seguintes só quando a pessoa pede de novo', () => {
+    const s = { heading: 'A', say: 'Esta é a letra á.', parts: ['Um.', 'Dois.'] };
+    strict_1.default.equal((0, narration_1.screenSpeech)({ ...s, part: 0 }), 'Esta é a letra á.');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ ...s, part: 1, question: 'Qual é?' }), 'Qual é?');
+    strict_1.default.equal((0, narration_1.screenSpeech)({ ...s, part: 1, question: 'Qual é?', repeat: true }), 'Esta é a letra á. Qual é?');
+});
+(0, node_test_1.test)('a garantia da espera cresce com o texto e tem teto', () => {
+    strict_1.default.ok((0, narration_1.speechGuardMs)('a'.repeat(200)) > (0, narration_1.speechGuardMs)('a'.repeat(50)));
+    strict_1.default.equal((0, narration_1.speechGuardMs)('a'.repeat(5000)), 60000);
+});

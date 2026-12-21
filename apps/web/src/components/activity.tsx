@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  answerDialog, builtText, checkActivityOf, choiceSettled, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece,
+  answerDialog, builtText, checkActivityOf, choiceSpeech, choiceSettled, dialogEnd, kanbanFinished, lineHint, lineRoundDone, metersOf, moodOf, moveCard, nextChoice, nextLine, nextPairs, orderFinished, pairsRoundDone, pickChoice, placePiece,
   listenSound, startChoices, startDialog, startKanban, startLine, startOrder, startPairs, tapLine, tapPair, withoutMarks, wordsRight,
   type Activity, type BreatheActivity, type ChoicesActivity, type ChoiceStep, type CluesActivity, type DialogActivity, type FlipActivity, type KanbanActivity, type LineActivity, type ListenActivity, type OrderActivity, type PairsActivity, type ReflectActivity, type StepsActivity, type Tone, type WordsActivity,
 } from '@folks/shared';
@@ -10,7 +10,7 @@ import { Button, Progress, cx } from './ui';
 import { Bubble } from './scene';
 import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
-import { Note, option, type P } from './activity-ui';
+import { Note, option, useVoice, type P } from './activity-ui';
 import { SchoolGamePlayer } from './school-games';
 import { canSpeak, speak, speakIn, stopSpeaking } from '@/lib/speak';
 
@@ -92,7 +92,8 @@ function Choices({ a, onEnd }: P<ChoicesActivity>) {
   // sem próximo passo nem fechamento para mostrar: termina junto com a resposta certa
   const closes = last && a.mode === 'right' && !a.win?.text && !a.win?.title;
   function go(next: typeof s) { setS(next); if (next.end) onEnd(next.end === 'won'); }
-  function pick(k: number) { const p = pickChoice(a, s, k); if (closes && choiceSettled(a, p) && !s.end) { setS(p); onEnd(true); } else setS(p); }
+  const voice = useVoice(String(s.i), step.say ?? '');
+  function pick(k: number) { const p = pickChoice(a, s, k); if (p !== s && step.say) voice(choiceSpeech(step.options[k])); if (closes && choiceSettled(a, p) && !s.end) { setS(p); onEnd(true); } else setS(p); }
 
   if (s.end) {
     const won = s.end === 'won';
@@ -244,7 +245,16 @@ function Line({ a, onEnd }: P<LineActivity>) {
   const last = s.r === a.rounds.length - 1;
   const pics = r.answer.some((t) => t.svg);
   const hint = lineHint(a, s);
-  function tap(k: number) { const n = tapLine(a, s, k); setS(n); if (last && lineRoundDone(a, n)) onEnd(true); }
+  const voice = useVoice(String(s.r), r.say);
+  function tap(k: number) {
+    const n = tapLine(a, s, k);
+    if (n.placed === s.placed && n.wrong === s.wrong && s.wrong !== k) return;
+    setS(n);
+    const end = lineRoundDone(a, n);
+    const word = r.pieces[k].text.toLowerCase();
+    voice(end ? r.spoken || 'Isso!' : n.wrong === k ? `${word}. ${lineHint(a, n)}` : word);
+    if (last && end) onEnd(true);
+  }
   const size = pics ? 64 : undefined;
   return (
     <div>
@@ -275,7 +285,19 @@ function Pairs({ a, onEnd }: P<PairsActivity>) {
   const r = a.rounds[s.r];
   const done = pairsRoundDone(a, s);
   const last = s.r === a.rounds.length - 1;
-  function tap(side: 'left' | 'right', k: number) { const n = tapPair(a, s, side, k); setS(n); if (last && !done && pairsRoundDone(a, n)) onEnd(true); }
+  const voice = useVoice(String(s.r), r.say);
+  const word = (side: 'left' | 'right', k: number) => { const t = r[side][k].text.toLowerCase(); return side === 'left' && r.english ? `[[${t}]]` : t; };
+  function tap(side: 'left' | 'right', k: number) {
+    const n = tapPair(a, s, side, k);
+    setS(n);
+    const end = pairsRoundDone(a, n);
+    const made = n.done.length > s.done.length ? n.done[n.done.length - 1] : null;
+    if (end) voice(r.spoken || 'Todos os pares!');
+    else if (made) voice(`${word('left', made[0])} e ${word('right', made[1])}. Isso!`);
+    else if (n.wrong) voice(`${word('left', n.wrong[0])} e ${word('right', n.wrong[1])} não formam par. Tente outro.`);
+    else if (n[side] === k) voice(word(side, k));
+    if (last && !done && end) onEnd(true);
+  }
   const side = (name: 'left' | 'right') => (
     <div className="flex flex-col gap-2" role="group" aria-label={name === 'left' ? 'Primeiro lado' : 'Segundo lado'}>
       {r[name].map((t, k) => {

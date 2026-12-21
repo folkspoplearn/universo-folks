@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { activityOf, checkActivityOf, errorMessage, openingSpeech, slideSpeech, soundOf, speakable, type AstroLook, type Narration, type Slide } from '@folks/shared';
+import { activityOf, checkActivityOf, errorMessage, openingSpeech, screenSpeech, soundOf, speakable, withoutMarks, type AstroLook, type Narration, type Slide } from '@folks/shared';
 import { useSession } from '@/lib/session';
-import { useAutoSpeak, useNarrator } from '@/lib/narrator';
+import { NarratorContext, useExplanation, useNarrator } from '@/lib/narrator';
 import { playSound, stopSound } from '@/lib/sound';
 import { ActivityPlayer, QuickCheck } from './activity';
 import { Guide, cx, ic, Raw } from './proto/ui';
@@ -17,8 +17,8 @@ const TIPS = ['Faz sentido?', 'Esse atalho ajuda muito.', 'Guarda esse truque.']
  * momento; o cartão da tela com o texto em partes, o visual, a atividade e o "Confere rapidinho";
  * os pontos das telas e os botões Voltar / Continuar (Concluir aula na última).
  */
-export function SlidesPlayer({ lessonId, slides, onCompleted, onExit, look, narration, unitTitle, unitColor }: {
-  lessonId: string; slides: Slide[]; onCompleted: (r: unknown) => void; onExit: () => void; look?: AstroLook | null; narration?: Narration | null; unitTitle?: string; unitColor?: string;
+export function SlidesPlayer({ lessonId, slides, onCompleted, onExit, look, narration, unitTitle, unitColor, seen }: {
+  lessonId: string; slides: Slide[]; onCompleted: (r: unknown) => void; onExit: () => void; look?: AstroLook | null; narration?: Narration | null; unitTitle?: string; unitColor?: string; /** aula já concluída antes: a atividade não espera a explicação */ seen?: boolean;
 }) {
   const { api } = useSession();
   const [i, setI] = useState(0);
@@ -42,12 +42,16 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, onExit, look, narr
   useEffect(() => () => stopSound(), []);
 
   const narrator = useNarrator(narration);
-  const buttonText = inCheck ? speakable(check?.prompt ?? '') : s.say ? speakable(s.say) : slideSpeech({ heading: s.heading, text: parts[pi] ?? '' });
-  const autoText = inCheck ? speakable(check?.prompt ?? '') : s.say ? (pi === 0 ? speakable(s.say) : '') : pi === 0 ? slideSpeech({ heading: s.heading, text: parts[0] ?? '' }) : speakable(parts[pi]);
-  useAutoSpeak(narrator, `${i}-${pi}-${inCheck}`, [autoText, !inCheck && !moreText && !did.activity ? speakable(openingSpeech(activity)) : ''].filter(Boolean).join(' '));
+  // Escola: a explicação é falada antes da pergunta, e a atividade espera a fala (e o texto todo) para liberar
+  const question = !moreText && !did.activity ? openingSpeech(activity) : '';
+  const speechOf = (repeat: boolean) => (inCheck ? speakable(check?.prompt) : screenSpeech({ heading: s.heading, say: s.say, parts, part: pi, question, repeat }));
+  const pending = !!activity && !did.activity && !inCheck && !seen;
+  const { waiting, skip } = useExplanation(narrator, `${i}-${pi}-${inCheck}`, speechOf(false), pending && !moreText);
+  const reading = pending && moreText && narrator.mode === 'auto';
+  const held = waiting || reading;
 
   // fala do astronauta (a mesma lógica do protótipo)
-  const line = inCheck
+  const line = waiting ? 'Primeiro, escute a explicação.' : inCheck
     ? (did.check ? (lastSlide ? 'Pronto pra praticar?' : 'Boa! Pode continuar.') : 'Agora me diz uma coisa…')
     : activity
       ? (widgetDone && !moreText ? (check ? 'Boa! Continue.' : lastSlide ? 'Pronto pra praticar?' : 'Boa! Pode continuar.') : 'Bora, toque aí!')
@@ -85,19 +89,24 @@ export function SlidesPlayer({ lessonId, slides, onCompleted, onExit, look, narr
 
   return (
     <>
-      <PHead onExit={() => { narrator.stop(); stopSound(); onExit(); }} progress={((i + 1) / slides.length) * 100} right={<NarrBtn narrator={narrator} text={buttonText} />} />
+      <PHead onExit={() => { narrator.stop(); stopSound(); onExit(); }} progress={((i + 1) / slides.length) * 100} right={<NarrBtn narrator={narrator} text={speechOf(true)} />} />
       <Guide look={look} mood={playing ? 'wave' : 'idle'}>{line}</Guide>
       <div className="card slide">
         <span className="eyebrow" style={{ color: unitColor ?? '#7fd8ff' }}>{`Aula · ${unitTitle ?? ''}`.replace(/ · $/, '')}</span>
-        {!!s.heading && <h2>{s.heading}</h2>}
+        {!!s.heading && <h2>{withoutMarks(s.heading)}</h2>}
         {inCheck && check ? (
           <QuickCheck key={`c${i}`} check={check} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, check: true })); }} />
         ) : (
           <>
-            {!!parts[pi] && <p className="ptxt" key={`${i}-${pi}`}>{parts[pi]}</p>}
+            {!!parts[pi] && <p className="ptxt" key={`${i}-${pi}`}>{withoutMarks(parts[pi])}</p>}
             <PartDots n={parts.length} i={pi} />
             {!moreText && <SlideVisual html={s.visualHtml} />}
-            {!moreText && activity && <div className="vw"><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></div>}
+            {waiting && <button type="button" className="ouvchip" onClick={skip}><Raw as="i" html={ic('speaker')} /><span>Ouça a explicação</span><b>Pular</b></button>}
+            {activity && (!moreText || reading) && (
+              <div className={cx('vw', held && 'ouvindo')} inert={held}>
+                <NarratorContext value={narrator}><ActivityPlayer key={i} activity={activity} onEnd={(ok) => { if (ok) setDid((d) => ({ ...d, activity: true })); }} /></NarratorContext>
+              </div>
+            )}
             {!moreText && s.widget && !activity && <div className="vwwhy no" style={{ background: 'rgba(255,255,255,.05)', color: 'var(--muted)' }}>Atividade interativa desta tela ({s.widget.type}) chega em breve.</div>}
             {!moreText && demos.length > 0 && (
               <div className="demos">

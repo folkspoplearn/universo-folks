@@ -68,7 +68,7 @@ export default function Etapa() {
             {l.type === 'VIDEO' && check && <GlassCard style={{ padding: 16, alignSelf: 'stretch' }}><QuickCheck check={check} onEnd={() => undefined} /></GlassCard>}
           </EndScreen>
         ) : l.type === 'LESSON' && l.content?.slides?.length ? (
-          <SlidesPlayer lessonId={l.id} slides={l.content.slides} onCompleted={completed} onExit={exit} look={look} narration={l.narration} unitTitle={unit?.title} unitColor={unitColor} />
+          <SlidesPlayer lessonId={l.id} slides={l.content.slides} onCompleted={completed} onExit={exit} look={look} narration={l.narration} unitTitle={unit?.title} unitColor={unitColor} seen={unit?.lessons.find((x) => x.id === id)?.state === 'COMPLETED'} />
         ) : l.type === 'VIDEO' && l.video ? (
           <>
             <PHead onExit={exit} progress={0} />

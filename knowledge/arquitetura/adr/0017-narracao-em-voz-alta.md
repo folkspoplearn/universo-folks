@@ -68,6 +68,13 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
   - O balão do astronauta diz "Primeiro, escute a explicação." enquanto a atividade espera.
   - Referência: protótipo em `design/prototipo/` (funções `narrTela`, `narrHook` e `ouvLock`).
 
+- **Implementado em 2026-12-19 (app e web):**
+  - `screenSpeech` e `speechGuardMs` em `@folks/shared/narration`: ordem da fala, frase repetida e tempo de garantia.
+  - `useExplanation` no narrador de cada plataforma: diz se a atividade espera e como pular. A atividade em espera aparece apagada também enquanto o texto está em partes.
+  - Pular também para a fala. Aula já concluída não espera.
+  - Na web, as atividades passam a falar as rodadas seguintes e o retorno de cada toque, como no app. Se nada começar a tocar em 4 s (voz bloqueada pelo navegador), a atividade libera.
+  - O importador usa `auto` em toda a Escola. Curso já importado como `button` só muda quando for importado de novo.
+
 ## Pendências
 - Escolher o provedor da voz neural e criar o gerador com cache por hash, depois do Supabase Storage.
 - Narração nos widgets do 1º ano, quando forem implementados.
