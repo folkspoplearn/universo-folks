@@ -5,11 +5,11 @@ Decisão do João: cada matéria deixa de ser **uma trilha só**. Agora ela tem 
 - **Antes:** 99 planetas com 1 trilha cada, de 4 a 18 unidades.
 - **Agora:** os mesmos 99 planetas e as mesmas 980 unidades, divididas em **337 trilhas** de 2 a 5 unidades.
 - **Cada trilha** tem o próprio desafio final, a própria insígnia e o próprio progresso. As trilhas seguem a ordem original das unidades.
-- **Conteúdo das unidades:** não mudou nada.
+- **Conteúdo das unidades (atualizado em 22/12):** as práticas foram refeitas para cobrar só o que a aula da própria unidade explicou, e 820 aulas ganharam a tela falada "Antes de praticar".
 - **Chave das trilhas:** `<planeta>.<slug do assunto>` (ex.: `esc-cie8.energia-e-eletricidade`).
 
 ## Para importar
-- Continua **importar sem publicar**. Os 11 JSONs foram conferidos com o content-ingest: 0 erros, os mesmos avisos de antes e todas as chaves únicas.
+- **Liberada para o APK de teste** (decisão do João em 22/12): importe e publique no ambiente que o APK usa. Os 11 JSONs foram conferidos com o content-ingest: 0 erros, os mesmos avisos de antes e todas as chaves únicas.
 - **Trilhas antigas (uma por matéria):** se você já importou os JSONs anteriores, elas ficam sobrando, porque as chaves mudaram. Elas nunca foram publicadas e não têm alunos, então podem ser arquivadas ou apagadas. Pela regra de 10/11, o curso com progresso seria arquivado.
 - **Professor:** a ADR 0020 já prevê tarefa para "turma + planeta (ou curso desse planeta)". Com isso, o professor pode passar a matéria inteira ou só um assunto. O relatório da matéria soma as trilhas do planeta.
 
