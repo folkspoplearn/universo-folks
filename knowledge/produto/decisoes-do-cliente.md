@@ -40,6 +40,21 @@ Toda decisão do cliente entra aqui com data. Quando uma decisão contradiz o ar
   - **Atividade em espera:** enquanto a explicação toca (e enquanto o texto ainda aparece em partes), a atividade fica apagada e sem toque, com um aviso "Ouça a explicação · Pular". Com a narração desligada nos Ajustes ou sem voz no aparelho, não há espera.
   - O botão de alto-falante repete a explicação e a pergunta da tela.
 
+- **Uma trilha por assunto na Escola (2026-12-21):** cada matéria (planeta) de cada série tem **uma trilha por assunto**, não uma trilha única para a matéria toda. O objetivo do cliente é medir o progresso por assunto e deixar o aluno estudar um assunto específico.
+  - Cada trilha tem de 2 a 5 unidades, com desafio final, insígnia e progresso próprios.
+  - Hoje são 337 trilhas nos 99 planetas.
+  - Chave das trilhas: `<planeta>.<slug do assunto>`.
+  - Professor: pode passar a matéria inteira ou só um assunto (curso do planeta, ADR 0020).
+  - Lista completa em `conteudo/escola/LEIAME-trilhas-por-assunto.md`.
+  - Regra para conteúdo novo da Escola: sempre dividir por assunto.
+
+- **A prática só cobra o que a aula explicou (2026-12-22):** o cliente pegou uma prática de "Fontes históricas" perguntando sobre os hebreus. A causa era um banco de perguntas dividido entre várias unidades. Regra para todo conteúdo da Escola:
+  - cada pergunta pertence a **uma unidade**, e a resposta dela precisa ter sido explicada nas telas dessa unidade;
+  - revisão e desafio final só usam perguntas de unidades anteriores **da mesma trilha**;
+  - a aula termina com a tela "Antes de praticar", falada, quando a prática cobra algo além das telas anteriores;
+  - a rodada não repete pergunta quando há outras disponíveis.
+- **Escola liberada para o APK de teste (2026-12-22):** o cliente considerou o **formato** da Escola validado e quer a Escola inteira no APK. Algumas pessoas vão testar o formato e validar o **conteúdo**. Isso substitui o "importar sem publicar" da Escola para o ambiente de teste. A abertura ao público depende do retorno dessas pessoas.
+
 ## Herdado do protótipo (aceito)
 - Plano grátis: unidades 1 e 2 de cada curso; 1 rodada/dia de prática infinita (12 exercícios); 1 jam/dia.
 - Anúncio com recompensa só para **adultos**, nunca no meio da lição, nunca em empresa nem no Premium.
