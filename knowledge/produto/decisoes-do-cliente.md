@@ -54,6 +54,7 @@ Toda decisão do cliente entra aqui com data. Quando uma decisão contradiz o ar
   - a aula termina com a tela "Antes de praticar", falada, quando a prática cobra algo além das telas anteriores;
   - a rodada não repete pergunta quando há outras disponíveis.
 - **Escola liberada para o APK de teste (2026-12-22):** o cliente considerou o **formato** da Escola validado e quer a Escola inteira no APK. Algumas pessoas vão testar o formato e validar o **conteúdo**. Isso substitui o "importar sem publicar" da Escola para o ambiente de teste. A abertura ao público depende do retorno dessas pessoas.
+- **Unidades grátis da Escola abertas a quem não assina (2026-12-22, decisão do responsável pela plataforma):** os planetas da Escola continuam Premium (Premium Plus). A trilha que **começa** com unidade `isFree` fica com acesso `FREE`, e as unidades `isFree: false` continuam `PREMIUM`. Foram 145 de 337 trilhas e 291 unidades. As unidades grátis que vêm depois de uma Premium não abrem, porque o aluno avança em ordem (19 casos). Para abri-las, o conteúdo precisa pôr as unidades grátis no começo da trilha.
 
 ## Herdado do protótipo (aceito)
 - Plano grátis: unidades 1 e 2 de cada curso; 1 rodada/dia de prática infinita (12 exercícios); 1 jam/dia.
