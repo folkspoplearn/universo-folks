@@ -8163,8 +8163,8 @@
                           "feedback": "O QUÊ?: LIMPARAM A PRAIA."
                         }
                       ],
-                      "say": "O que combina com O QUÊ??",
-                      "prompt": "O que combina com O QUÊ??",
+                      "say": "O que combina com O QUÊ?",
+                      "prompt": "O que combina com O QUÊ?",
                       "explanation": "O QUÊ?: LIMPARAM A PRAIA.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -8211,8 +8211,8 @@
                           "feedback": "POR QUÊ?: PROTEGER AS TARTARUGAS."
                         }
                       ],
-                      "say": "O que combina com POR QUÊ??",
-                      "prompt": "O que combina com POR QUÊ??",
+                      "say": "O que combina com POR QUÊ?",
+                      "prompt": "O que combina com POR QUÊ?",
                       "explanation": "POR QUÊ?: PROTEGER AS TARTARUGAS.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -8259,8 +8259,8 @@
                           "feedback": "QUEM?: ALUNOS DA ESCOLA."
                         }
                       ],
-                      "say": "O que combina com QUEM??",
-                      "prompt": "O que combina com QUEM??",
+                      "say": "O que combina com QUEM?",
+                      "prompt": "O que combina com QUEM?",
                       "explanation": "QUEM?: ALUNOS DA ESCOLA.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -8283,8 +8283,8 @@
                           "feedback": "QUANDO?: ONTEM."
                         }
                       ],
-                      "say": "O que combina com QUANDO??",
-                      "prompt": "O que combina com QUANDO??",
+                      "say": "O que combina com QUANDO?",
+                      "prompt": "O que combina com QUANDO?",
                       "explanation": "QUANDO?: ONTEM.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -9106,8 +9106,8 @@
                     "feedback": "QUEM?: ALUNOS DA ESCOLA."
                   }
                 ],
-                "say": "O que combina com QUEM??",
-                "prompt": "O que combina com QUEM??",
+                "say": "O que combina com QUEM?",
+                "prompt": "O que combina com QUEM?",
                 "explanation": "QUEM?: ALUNOS DA ESCOLA.",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
@@ -9221,8 +9221,8 @@
                     "isCorrect": true
                   }
                 ],
-                "say": "O que combina com QUANDO??",
-                "prompt": "O que combina com QUANDO??",
+                "say": "O que combina com QUANDO?",
+                "prompt": "O que combina com QUANDO?",
                 "explanation": "QUANDO?: ONTEM.",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
@@ -33852,7 +33852,7 @@
                         "lang": "en-US",
                         "text": "O que combina com DO YOU LIKE MUSIC??"
                       },
-                      "prompt": "O que combina com DO YOU LIKE MUSIC??",
+                      "prompt": "O que combina com DO YOU LIKE MUSIC?",
                       "explanation": "DO YOU LIKE MUSIC?: VOCÊ GOSTA DE MÚSICA?.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"

@@ -213,3 +213,6 @@ Os dois seguem o padrão do 1º ano: narração automática, pouco texto, imagen
 O protótipo agora toca falas gravadas com uma voz neural em pt-BR (Kokoro, voz "pf_dora"), no lugar da voz robótica do motor embutido. São 5.046 frases do 1º ano, de Ciências do 8º ano e de Redação da 3ª série, em `prototipo/voz/<2 letras>.json`. Cada arquivo guarda os mp3 em base64, e a chave é o hash FNV-1a da frase.
 - A fala é dividida em frases, e cada frase vira um clipe. Se faltar o clipe de alguma frase, a fala inteira vai para a voz do aparelho, como antes.
 - Isso é coisa do protótipo. No app de verdade, a ADR 0017 continua valendo (voz do aparelho). Se quiserem a voz gravada também no app, dá para gerar os áudios no build a partir do JSON.
+
+## Para a vida completa (24/12/2026)
+O conteúdo de Para a vida passou para a pasta `conteudo/vida/`, com um arquivo por planeta: 20 planetas e 229 trilhas, mais 36 "Em breve". Use esses arquivos no lugar dos planetas de Para a vida deste `folks-content.json`. O que mudou, os widgets que faltam e os simuladores com um componente só estão em `vida/LEIAME.md`.
