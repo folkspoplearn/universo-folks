@@ -2680,7 +2680,7 @@
                         "lang": "en-US",
                         "text": "O que combina com CAN YOU RUN??"
                       },
-                      "prompt": "O que combina com CAN YOU RUN??",
+                      "prompt": "O que combina com CAN YOU RUN?",
                       "explanation": "CAN YOU RUN?: VOCÊ SABE CORRER?.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -3768,8 +3768,8 @@
                         "lang": "en-US",
                         "text": "O que combina com WHERE ARE YOU FROM??"
                       },
-                      "prompt": "O que combina com WHERE ARE YOU FROM??",
-                      "explanation": "WHERE ARE YOU FROM?: I’M FROM BRAZIL..",
+                      "prompt": "O que combina com WHERE ARE YOU FROM?",
+                      "explanation": "WHERE ARE YOU FROM?: I’M FROM BRAZIL.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     },
@@ -3795,8 +3795,8 @@
                         "lang": "en-US",
                         "text": "O que combina com HOW OLD ARE YOU??"
                       },
-                      "prompt": "O que combina com HOW OLD ARE YOU??",
-                      "explanation": "HOW OLD ARE YOU?: I’M TEN..",
+                      "prompt": "O que combina com HOW OLD ARE YOU?",
+                      "explanation": "HOW OLD ARE YOU?: I’M TEN.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     },
@@ -3822,8 +3822,8 @@
                         "lang": "en-US",
                         "text": "O que combina com HOW ARE YOU??"
                       },
-                      "prompt": "O que combina com HOW ARE YOU??",
-                      "explanation": "HOW ARE YOU?: I’M FINE..",
+                      "prompt": "O que combina com HOW ARE YOU?",
+                      "explanation": "HOW ARE YOU?: I’M FINE.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     },
@@ -3945,7 +3945,7 @@
                         "lang": "en-US",
                         "text": "O que combina com WHAT’S YOUR NAME??"
                       },
-                      "prompt": "O que combina com WHAT’S YOUR NAME??",
+                      "prompt": "O que combina com WHAT’S YOUR NAME?",
                       "explanation": "WHAT’S YOUR NAME?: MY NAME IS….",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
@@ -4058,7 +4058,7 @@
                   "lang": "en-US",
                   "text": "O que combina com WHAT’S YOUR NAME??"
                 },
-                "prompt": "O que combina com WHAT’S YOUR NAME??",
+                "prompt": "O que combina com WHAT’S YOUR NAME?",
                 "explanation": "WHAT’S YOUR NAME?: MY NAME IS….",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
@@ -4221,8 +4221,8 @@
                   "lang": "en-US",
                   "text": "O que combina com HOW ARE YOU??"
                 },
-                "prompt": "O que combina com HOW ARE YOU??",
-                "explanation": "HOW ARE YOU?: I’M FINE..",
+                "prompt": "O que combina com HOW ARE YOU?",
+                "explanation": "HOW ARE YOU?: I’M FINE.",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
               },

@@ -25709,7 +25709,7 @@
                         "text": "O que combina com PEOPLE SPEAK ENGLISH.?"
                       },
                       "prompt": "O que combina com PEOPLE SPEAK ENGLISH.?",
-                      "explanation": "PEOPLE SPEAK ENGLISH.: ENGLISH IS SPOKEN..",
+                      "explanation": "PEOPLE SPEAK ENGLISH.: ENGLISH IS SPOKEN.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     },
@@ -25736,7 +25736,7 @@
                         "text": "O que combina com ANA MADE THE CAKE.?"
                       },
                       "prompt": "O que combina com ANA MADE THE CAKE.?",
-                      "explanation": "ANA MADE THE CAKE.: THE CAKE WAS MADE BY ANA..",
+                      "explanation": "ANA MADE THE CAKE.: THE CAKE WAS MADE BY ANA.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     },
@@ -25763,7 +25763,7 @@
                         "text": "O que combina com THEY BUILT THE BRIDGE.?"
                       },
                       "prompt": "O que combina com THEY BUILT THE BRIDGE.?",
-                      "explanation": "THEY BUILT THE BRIDGE.: THE BRIDGE WAS BUILT..",
+                      "explanation": "THEY BUILT THE BRIDGE.: THE BRIDGE WAS BUILT.",
                       "timeLimitMs": 45000,
                       "methodology": "multiple_choice"
                     }
@@ -26233,7 +26233,7 @@
                   "text": "O que combina com THEY BUILT THE BRIDGE.?"
                 },
                 "prompt": "O que combina com THEY BUILT THE BRIDGE.?",
-                "explanation": "THEY BUILT THE BRIDGE.: THE BRIDGE WAS BUILT..",
+                "explanation": "THEY BUILT THE BRIDGE.: THE BRIDGE WAS BUILT.",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
               },
@@ -26333,7 +26333,7 @@
                   "text": "O que combina com PEOPLE SPEAK ENGLISH.?"
                 },
                 "prompt": "O que combina com PEOPLE SPEAK ENGLISH.?",
-                "explanation": "PEOPLE SPEAK ENGLISH.: ENGLISH IS SPOKEN..",
+                "explanation": "PEOPLE SPEAK ENGLISH.: ENGLISH IS SPOKEN.",
                 "timeLimitMs": 45000,
                 "methodology": "single_choice"
               },
