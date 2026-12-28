@@ -88,12 +88,14 @@ Formatos prontos na web e no app desde 2026-12-16. A regra fica em `packages/sha
 | `CIRC`, `CIRC2` | Montar o circuito e acender; comparar série e paralelo com uma lâmpada queimada | acende; testa as duas ligações |
 | `PHRASE`, `PRON` (Inglês para adultos) | Tocar em cada frase (ou pronome) e ouvir em inglês; tocar de novo repete. No `PRON`, a tradução só aparece depois do toque | ouve todos |
 | `SIM` (só `e_kwh`) | Simulador da conta de luz: potência, tempo e preço, com botões − e + | faz os ajustes pedidos (`moves`) |
+| `SIM` (demais) | Simulador de Para a vida: arrasta os controles e vê número, figura e recado mudarem. O ajuste conta ao soltar (ADR 0021) | faz os ajustes pedidos (`moves`) |
+| `CENA` | Decide o que o personagem faz e vê a consequência na cena, com o porquê. Errou: volta no tempo e tenta outra (ADR 0021) | acerta todas as decisões |
 
 - **Errou:** a tela explica o motivo e deixa tentar de novo, sem limite.
 - **Pular:** a aula tem "Pular atividade", para ninguém ficar preso.
 - **Ordem das opções:** o conteúdo traz a certa primeiro; a tela embaralha, sempre do mesmo jeito.
 - **Vídeo:** o "confere rapidinho" aparece quando o vídeo termina.
-- **Ainda sem tela** ("chega em breve"): `EXPLORE`, `MODES`, os simuladores `SIM` que não são o `e_kwh` e os de Música (`F*`, `GROOVE`...). **Na Escola não falta nenhum** (2026-12-17).
+- **Ainda sem tela** ("chega em breve"): `FSEQ`, `EMBREVE`, `FHOT`, `FORD`, `FPICK` e outros de Para a vida, `EXPLORE`, `MODES` e os de Música (`GROOVE`, `KPLAY`...). **Na Escola não falta nenhum** (2026-12-17).
 - **Regra dos jogos da Escola:** `packages/shared/src/school-games.ts`; cenas, sílabas e nomes das letras em `school-scenes.ts` (gerado do protótipo).
 
 ### Figuras e quadros da Escola (2026-12-17)

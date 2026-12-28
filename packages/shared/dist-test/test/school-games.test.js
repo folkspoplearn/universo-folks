@@ -112,7 +112,8 @@ function open(raw, kind) {
     strict_1.default.match((0, src_1.simResult)(a, s).text, /5,5 kW × 20 h no mês = 110 kWh/);
     strict_1.default.equal((0, src_1.moveSim)(a, s, 0, 1), s); // já está no máximo
     strict_1.default.ok((0, src_1.moveSim)(a, (0, src_1.moveSim)(a, s, 1, -1), 1, 1).done);
-    strict_1.default.equal((0, src_1.activityOf)({ type: 'SIM', sim: 'outro' }), null);
+    // os demais simuladores vêm prontos da API
+    strict_1.default.deepEqual((0, src_1.activityOf)({ type: 'SIM', sim: 'outro' }), { kind: 'live-sim', sim: 'outro', moves: 3 });
 });
 (0, node_test_1.default)('sílabas: intruso fica de fora e o ditado não entrega a palavra', () => {
     const a = open({ type: 'KSYL', rounds: [{ k: 'lua', x: ['BO'], dit: 1 }] }, 'line');

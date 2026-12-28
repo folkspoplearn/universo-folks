@@ -4,6 +4,7 @@ import { boardOf, boardText, tokenOf, type Board, type Token } from './board';
 import { withoutMarks } from './narration';
 import { sheetTaskOf, type SheetTask } from './sheet-sim';
 import { arr, isRec, num, opt, recs, steadyShuffle, str, type Raw } from './raw';
+import { liveSimOf, sceneActivityOf, type LiveSimActivity, type SceneActivity } from './lesson-media';
 import { GAME_BUILDERS, nearNumbers, type SchoolGame } from './school-games';
 import { LETTER_NAMES, SYLLABLES } from './school-scenes';
 
@@ -104,7 +105,7 @@ export interface BreatheActivity { kind: 'breathe'; cycles: number; fb?: string 
 export interface ReflectActivity { kind: 'reflect'; title: string; questions: Array<{ label: string; ask: string; example: string }> }
 export interface KanbanActivity { kind: 'kanban'; wip: number; cards: Array<{ text: string; due: string; done: string }>; fb?: string }
 export interface SheetActivity { kind: 'sheet'; task: SheetTask }
-export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity | CluesActivity | ListenActivity | SchoolGame;
+export type Activity = ChoicesActivity | DialogActivity | OrderActivity | WordsActivity | FlipActivity | StepsActivity | BreatheActivity | ReflectActivity | KanbanActivity | SheetActivity | LineActivity | PairsActivity | CluesActivity | ListenActivity | SceneActivity | LiveSimActivity | SchoolGame;
 
 const mix = (o: ActivityOption[], seed: string) => steadyShuffle(o, seed + o.map((x) => x.text).join('|'));
 /** [textos], [motivos] e a posição da certa */
@@ -234,6 +235,7 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
     const cards = arr(w.cards).map(arr).map((c) => ({ text: str(c[0]), due: str(c[1]), done: str(c[2]) })).filter((c) => c.text);
     return cards.length ? { kind: 'kanban', wip: Math.max(1, num(w.wip, 2)), cards, fb: opt(w.fb) } : null;
   },
+  CENA: sceneActivityOf,
   XL: sheet,
   EXCEL: sheet,
   // ---- Escola
@@ -417,6 +419,8 @@ const BUILDERS: Record<string, (w: Raw) => Activity | null> = {
     return cards.length && question ? { kind: 'clues', clues: { kind: 'flip', labels: null, cards }, question } : null;
   },
   ...GAME_BUILDERS,
+  // a conta de luz tem tela própria; os demais simuladores vêm prontos da API (lesson-media)
+  SIM: (w) => GAME_BUILDERS.SIM(w) ?? liveSimOf(w),
 };
 
 const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -599,7 +603,7 @@ export function choiceSpeech(o: ActivityOption): string {
 }
 /** Primeira fala da atividade: entra junto com a narração da tela, para uma não cortar a outra. */
 export function openingSpeech(a: Activity | null): string {
-  if (!a) return '';
+  if (!a || a.kind === 'scene') return '';
   return a.kind === 'choices' ? (a.steps[0].say ?? '') : 'rounds' in a && a.kind !== 'words' ? a.rounds[0].say : 'say' in a ? (a.say ?? '') : '';
 }
 

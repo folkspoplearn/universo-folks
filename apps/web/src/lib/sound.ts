@@ -32,3 +32,8 @@ export function playSound(spec: SoundSpec, onEnd?: () => void): void {
   if (onEnd) { audio.onended = onEnd; audio.onerror = onEnd; }
   void audio.play().catch(() => onEnd?.());
 }
+
+/** Som de acerto/erro do protótipo (respeita "Efeitos sonoros" nos Ajustes), igual ao do app. */
+export function sfx(ok: boolean): void {
+  playSound({ kind: 'NOTES', sequence: ok ? [['n', 76], ['n', 83]] : [['c', 40, 'dim']] });
+}

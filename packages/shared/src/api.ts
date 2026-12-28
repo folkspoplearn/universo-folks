@@ -5,6 +5,7 @@ import type {
 } from './types';
 import type { AnswerPayload, PublicQuestion } from './questions';
 import type { LessonVideo, VideoProgressResult } from './video';
+import type { SimMedia } from './lesson-media';
 import type { Narration } from './narration';
 import type { Certificate, CertificateCheck, ExamResult, ExamSession, IssuedCertificates } from './exam';
 import type { CheckoutResult, Entitlements, Hangar, MyCompany, MySubscription, Preferences, Progress, PublicTier, SubscriptionRefresh } from './account';
@@ -182,6 +183,11 @@ export function createApiClient(o: ApiClientOptions) {
       home: () => get<CatalogHome>('/catalog/home'),
       planets: (q: { category?: string; filter?: string } = {}) => get<PlanetList>(`/catalog/planets${qs(q)}`),
       planet: (slug: string) => get<PlanetDetail>(`/catalog/planets/${encodeURIComponent(slug)}`),
+    },
+    /** imagens das atividades de Para a vida (ADR 0021) */
+    lessonMedia: {
+      scenes: (ids: string[]) => get<Record<string, string>>(`/lesson-media/scenes?ids=${[...ids].sort().join(',')}`),
+      simulator: (id: string) => get<SimMedia>(`/lesson-media/simulators/${encodeURIComponent(id)}`),
     },
     learning: {
       trail: (courseId: string) => get<Trail>(`/learning/courses/${courseId}/trail`),

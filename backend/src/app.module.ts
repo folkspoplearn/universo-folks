@@ -34,6 +34,7 @@ import { ContentImportModule } from './content-import/content-import.module';
 import { PracticeCatalogModule } from './practice-catalog/practice-catalog.module';
 import { PlanTiersModule } from './plan-tiers/plan-tiers.module';
 import { SchoolModule } from './school/school.module';
+import { LessonMediaModule } from './lesson-media/lesson-media.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -72,6 +73,7 @@ import { HealthController } from './health.controller';
     PracticeCatalogModule,
     PlanTiersModule,
     NotificationsModule,
+    LessonMediaModule,
   ],
   controllers: [HealthController],
   providers: [

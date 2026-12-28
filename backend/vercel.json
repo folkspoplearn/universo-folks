@@ -8,7 +8,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "dist/**"
+      "includeFiles": "{dist,midia}/**"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
