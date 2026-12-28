@@ -11,6 +11,7 @@
 - `GET /catalog/home|categories|planets|planets/{slug}|assignments|search`.
 - `GET /learning/me/snapshot`, `GET /learning/courses/{id}/trail`, `GET /learning/lessons/{id}`. A etapa traz `narration` (`auto`|`button`|null, do curso), e as questões trazem `say`. A preferência do aluno vai em `PATCH /me/preferences {narration}`.
 - `POST /learning/lessons/{id}/complete|video-progress|practice|practice-result`.
+- `GET /lesson-media/scenes?ids=a,b` (até 40) e `GET /lesson-media/simulators/{id}`: imagens das atividades `CENA` e `SIM` de Para a vida; só exige login (ADR 0021).
 - Resposta de questão (`practice`, `exam-attempts/{id}/submit`, `infinite/finish`): `{questionId, optionIds | value | sequence | pairs | assignments | simulator, timeMs?}`. O campo depende do tipo (ver `knowledge/produto/tipos-de-questao-e-widgets.md`).
 - `POST /learning/courses/{id}/infinite/start|finish`, `POST /learning/courses/{id}/exam/start`, `POST /learning/exam-attempts/{id}/submit`.
 - `PUT /learning/course-states/{courseId}`, `PUT /learning/games/{gameId}/state`, `POST /learning/games/{gameId}/sessions|jam/start`.

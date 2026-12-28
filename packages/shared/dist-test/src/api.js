@@ -168,6 +168,11 @@ function createApiClient(o) {
             planets: (q = {}) => get(`/catalog/planets${qs(q)}`),
             planet: (slug) => get(`/catalog/planets/${encodeURIComponent(slug)}`),
         },
+        /** imagens das atividades de Para a vida (ADR 0021) */
+        lessonMedia: {
+            scenes: (ids) => get(`/lesson-media/scenes?ids=${[...ids].sort().join(',')}`),
+            simulator: (id) => get(`/lesson-media/simulators/${encodeURIComponent(id)}`),
+        },
         learning: {
             trail: (courseId) => get(`/learning/courses/${courseId}/trail`),
             lesson: (lessonId) => get(`/learning/lessons/${lessonId}`),

@@ -75,6 +75,8 @@ O export do protótipo (`folks-content.json`, lotes 15 a 17) não segue o própr
   - Na web, as atividades passam a falar as rodadas seguintes e o retorno de cada toque, como no app. Se nada começar a tocar em 4 s (voz bloqueada pelo navegador), a atividade libera.
   - O importador usa `auto` em toda a Escola. Curso já importado como `button` só muda quando for importado de novo.
 
+- **2026-12-24 (regra do João para Para a vida):** os exercícios não têm narração. Em História, Geografia e Ciência do dia a dia, só a explicação pode ser falada, e pelo botão (`narration: "button"`). As cenas e os simuladores não falam.
+
 ## Pendências
 - Escolher o provedor da voz neural e criar o gerador com cache por hash, depois do Supabase Storage.
 - Narração nos widgets do 1º ano, quando forem implementados.

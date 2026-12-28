@@ -59,6 +59,7 @@ __exportStar(require("./board"), exports);
 __exportStar(require("./svg-defs"), exports);
 __exportStar(require("./activity"), exports);
 __exportStar(require("./school-games"), exports);
+__exportStar(require("./lesson-media"), exports);
 __exportStar(require("./scene"), exports);
 exports.tokens = __importStar(require("./tokens"));
 var tokens_1 = require("./tokens");

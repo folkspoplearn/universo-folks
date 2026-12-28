@@ -22,6 +22,7 @@ const narration_1 = require("./narration");
 const sheet_sim_1 = require("./sheet-sim");
 const raw_1 = require("./raw");
 Object.defineProperty(exports, "steadyShuffle", { enumerable: true, get: function () { return raw_1.steadyShuffle; } });
+const lesson_media_1 = require("./lesson-media");
 const school_games_1 = require("./school-games");
 const school_scenes_1 = require("./school-scenes");
 const mix = (o, seed) => (0, raw_1.steadyShuffle)(o, seed + o.map((x) => x.text).join('|'));
@@ -149,6 +150,7 @@ const BUILDERS = {
         const cards = (0, raw_1.arr)(w.cards).map(raw_1.arr).map((c) => ({ text: (0, raw_1.str)(c[0]), due: (0, raw_1.str)(c[1]), done: (0, raw_1.str)(c[2]) })).filter((c) => c.text);
         return cards.length ? { kind: 'kanban', wip: Math.max(1, (0, raw_1.num)(w.wip, 2)), cards, fb: (0, raw_1.opt)(w.fb) } : null;
     },
+    CENA: lesson_media_1.sceneActivityOf,
     XL: sheet,
     EXCEL: sheet,
     // ---- Escola
@@ -333,6 +335,8 @@ const BUILDERS = {
         return cards.length && question ? { kind: 'clues', clues: { kind: 'flip', labels: null, cards }, question } : null;
     },
     ...school_games_1.GAME_BUILDERS,
+    // a conta de luz tem tela própria; os demais simuladores vêm prontos da API (lesson-media)
+    SIM: (w) => school_games_1.GAME_BUILDERS.SIM(w) ?? (0, lesson_media_1.liveSimOf)(w),
 };
 const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const thisIs = (t) => `${t.gender === 'a' ? 'Essa é a' : 'Esse é o'} ${t.text}.`;
@@ -514,7 +518,7 @@ function choiceSpeech(o) {
 }
 /** Primeira fala da atividade: entra junto com a narração da tela, para uma não cortar a outra. */
 function openingSpeech(a) {
-    if (!a)
+    if (!a || a.kind === 'scene')
         return '';
     return a.kind === 'choices' ? (a.steps[0].say ?? '') : 'rounds' in a && a.kind !== 'words' ? a.rounds[0].say : 'say' in a ? (a.say ?? '') : '';
 }

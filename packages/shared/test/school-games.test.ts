@@ -124,7 +124,8 @@ test('conta de luz: chuveiro de 5.500 W por 40 min ao dia', () => {
   assert.match(simResult(a, s).text, /5,5 kW × 20 h no mês = 110 kWh/);
   assert.equal(moveSim(a, s, 0, 1), s); // já está no máximo
   assert.ok(moveSim(a, moveSim(a, s, 1, -1), 1, 1).done);
-  assert.equal(activityOf({ type: 'SIM', sim: 'outro' }), null);
+  // os demais simuladores vêm prontos da API
+  assert.deepEqual(activityOf({ type: 'SIM', sim: 'outro' }), { kind: 'live-sim', sim: 'outro', moves: 3 });
 });
 
 test('sílabas: intruso fica de fora e o ditado não entrega a palavra', () => {

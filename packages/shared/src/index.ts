@@ -20,6 +20,7 @@ export * from './board';
 export * from './svg-defs';
 export * from './activity';
 export * from './school-games';
+export * from './lesson-media';
 export * from './scene';
 export type { CharacterMood } from './characters';
 export * as tokens from './tokens';

@@ -12,6 +12,7 @@ import { SheetPlayer } from './sheet-activity';
 import { BoardView, TokenView } from './board';
 import { Note, option, useVoice, type P } from './activity-ui';
 import { SchoolGamePlayer } from './school-games';
+import { LiveSim, Scene } from './live-activity';
 import { canSpeak, speak, speakIn, stopSpeaking } from '@/lib/speak';
 
 export { Note };
@@ -27,6 +28,8 @@ export function ActivityPlayer({ activity, onEnd }: { activity: Activity; onEnd:
     case 'steps': return <Steps a={activity} onEnd={onEnd} />;
     case 'breathe': return <Breathe a={activity} onEnd={onEnd} />;
     case 'reflect': return <Reflect a={activity} onEnd={onEnd} />;
+    case 'scene': return <Scene a={activity} onEnd={onEnd} />;
+    case 'live-sim': return <LiveSim a={activity} onEnd={onEnd} />;
     case 'kanban': return <Kanban a={activity} onEnd={onEnd} />;
     case 'line': return <Line a={activity} onEnd={onEnd} />;
     case 'pairs': return <Pairs a={activity} onEnd={onEnd} />;

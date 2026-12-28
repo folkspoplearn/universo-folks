@@ -7,6 +7,8 @@ dist/
 coverage/
 # arquivos enviados da API (não o módulo backend/src/storage)
 /backend/storage/
+# imagens das aulas, geradas no build a partir de conteudo/vida/midia
+/backend/midia/
 # índice do RAG é gerado (npm run rag:index)
 harness/rag/.index/
 # relatórios de execução

@@ -24,7 +24,8 @@ RUN npm run build -w @folks/content-ingest
 COPY backend/package.json backend/package-lock.json backend/
 RUN cd backend && npm ci --no-audit --no-fund
 COPY backend backend
-RUN cd backend && npx prisma generate && npx nest build
+COPY conteudo/vida/midia conteudo/vida/midia
+RUN cd backend && node scripts/lesson-media.mjs && npx prisma generate && npx nest build
 WORKDIR /app/backend
 
 # ---------------------------------------------------------------- runtime
@@ -42,6 +43,7 @@ RUN cd backend && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm
 # cliente do Prisma gerado no build (o CLI do prisma fica só na imagem de build)
 COPY --from=build /app/backend/node_modules/.prisma backend/node_modules/.prisma
 COPY --from=build /app/backend/dist backend/dist
+COPY --from=build /app/backend/midia backend/midia
 COPY backend/prisma/schema.prisma backend/prisma/schema.prisma
 
 WORKDIR /app/backend
