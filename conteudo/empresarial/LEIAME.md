@@ -459,4 +459,12 @@ Nos pacotes SCORM a narração por voz está desligada: nenhuma fala sintetizada
 - `serviceScene.meterLabel` (campo novo, opcional): nome do medidor da cena, por exemplo "Confiança no prazo" ou "Clareza da mensagem". Hoje a web e o app mostram sempre "Satisfação". Sem esse campo, continua "Satisfação". O adaptador do `content-ingest` também precisa deixar o campo passar.
 - `lacuna` como simulador da prática: o `activityOf` já monta a atividade, mas falta incluir em `KNOWN_SIMULATORS` para sair do aviso.
 
+**Aulas que não batiam com o vídeo (corrigidas)**
+- **Ética e Compliance · Nível 1:** as aulas tinham sido escritas pelos nomes dos vídeos no Vimeo, que estavam errados. Foram refeitas a partir dos roteiros originais: título, texto, checagem, atividades, práticas e prova. Os vídeos e a ordem são os mesmos.
+  - Aulas novas: Corrupção, Fraudes, Lavagem de dinheiro e Encerramento.
+  - Conflitos de interesse e Presentes foram para a aula do vídeo certo. LGPD e Segurança da informação viraram uma só, Proteção de informações e registros.
+  - Saíram, por não terem vídeo: Fornecedores, clientes e concorrentes; Consequências e sanções.
+- **NR-6 · EPI · Nível 1:** corrigidas as aulas 2 e 3 do capítulo 4 (Inspeções e auditorias internas; Conformidade legal e responsabilidades) e a aula 4 do capítulo 5 (Construindo e mantendo uma cultura de proteção).
+- Unidades, quantidade e posição das aulas não mudaram.
+
 **Importador:** 0 erros.
