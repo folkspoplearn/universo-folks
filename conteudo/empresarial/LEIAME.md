@@ -1,6 +1,6 @@
 # LEIAME · Conteúdo do Empresarial ("Para o trabalho")
 
-Histórico dos lotes do Empresarial, do Lote 41 ao Lote 61. A seção mais recente fica no fim.
+Histórico dos lotes do Empresarial, do Lote 41 ao Lote 62. A seção mais recente fica no fim.
 
 **Estrutura atual (Lote 59):** Planeta = tema → **Curso = trilha, com 1 certificado** → **Capítulos** (os antigos "cursos" da biblioteca). No JSON, cada curso traz `chapters`, cada `unit` é um capítulo (`chapter: n`) e há uma única `exam` por curso. A Liderança tem 2 cursos; os demais temas, 1 cada.
 
@@ -439,3 +439,24 @@ As práticas das 35 aulas de **Atendimento Call Center · Nível 1** e **Atendim
 
 ## Lote 61 · SCORM sem voz (08/12/2026)
 Nos pacotes SCORM a narração por voz está desligada: nenhuma fala sintetizada nem áudio de narração. No app e na web nada muda. Os 18 SCORMs foram gerados de novo.
+
+## Lote 62 · Produtividade e Comunicação de Alta Performance (29/12/2026)
+**Conteúdo novo**
+- **Planeta novo: Produtividade** (`produtividade`), com 1 curso, **Como Ser Mais Produtivo**: 1 capítulo, 13 aulas em vídeo e certificado.
+- **2º curso do planeta Comunicação: Comunicação de Alta Performance: Situações Críticas**, com 2 capítulos, 24 aulas em vídeo e certificado próprio.
+  - Mensagem que Chega (13 aulas)
+  - Comunicação em Situações Críticas (11 aulas)
+- O Empresarial passa a ter 18 planetas e 385 aulas em vídeo.
+
+**Vídeos**
+- Os 97 vídeos que estavam só com o ID agora têm `ID/HASH`, no mesmo formato dos outros.
+- Comunicação · Nível 1, Storytelling, aulas 4 e 5: os dois vídeos estavam trocados entre si (os nomes no Vimeo estão invertidos). Conferido pela legenda e corrigido.
+
+**Mídia dos simuladores**
+- Os 6 simuladores novos (`SIM`: `pv_prazo`, `pv_mail`, `pv_rev`, `pv_ia`, `ca_bat`, `ca_tom`) estão em `conteudo/vida/midia/simuladores-trabalho.json`. Ficaram nessa pasta porque é a única que o `backend/scripts/lesson-media.mjs` lê. O script roda sem recusar nada.
+
+**O que falta no app**
+- `serviceScene.meterLabel` (campo novo, opcional): nome do medidor da cena, por exemplo "Confiança no prazo" ou "Clareza da mensagem". Hoje a web e o app mostram sempre "Satisfação". Sem esse campo, continua "Satisfação". O adaptador do `content-ingest` também precisa deixar o campo passar.
+- `lacuna` como simulador da prática: o `activityOf` já monta a atividade, mas falta incluir em `KNOWN_SIMULATORS` para sair do aviso.
+
+**Importador:** 0 erros.
